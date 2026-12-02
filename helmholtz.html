@@ -8,7 +8,7 @@
   :root{
     --bg:#0b0f18; --panel:#131a27; --panel2:#1a2233; --line:#26314a;
     --text:#e6ecf7; --muted:#8b98b3;
-    --c1:#4da3ff; --c2:#ff8a5c; --sum:#ffc857; --band:#7dffc4;
+    --c1:#4da3ff; --c2:#ff8a5c; --sum:#ffc857;
   }
   *{box-sizing:border-box;}
   html,body{height:100%;margin:0;}
@@ -63,7 +63,7 @@
 
   .state{display:grid;grid-template-columns:auto 1fr;gap:6px 10px;font-size:12.5px;align-items:baseline;}
   .state .k{color:var(--muted);}
-  .state .v{color:var(--text);font-variant-numeric:tabular-nums;}
+  .state .v{color:var(--text);font-variant-numeric:tabular-nums;text-align:right;}
 
   .sum{
     background:#101827;border:1px solid #2a3550;border-radius:9px;
@@ -101,7 +101,10 @@
     <h2>Ablesen</h2>
     <div class="state">
       <span class="k">B in der Mitte</span><span class="v" id="outB">–</span>
-      <span class="k">auf 1 % gleichmäßig</span><span class="v" id="outHom">–</span>
+      <span class="k">Krümmung in der Mitte</span><span class="v" id="outK">–</span>
+    </div>
+    <div style="font-size:11.5px;color:var(--muted);margin-top:3px;">
+      negativ: Gipfel &middot; 0: flach &middot; positiv: Delle
     </div>
     <div class="sum">
       <span class="b1" id="outB1">–</span>
@@ -142,7 +145,6 @@
   <div class="group">
     <h2>Darstellung</h2>
     <label class="check"><input type="checkbox" id="cbSingle" checked> Einzelfelder zeigen</label>
-    <label class="check"><input type="checkbox" id="cbBand" checked> Bereich zeigen, in dem das Feld auf 1 % konstant ist</label>
     <label class="check"><input type="checkbox" id="cbHelm"> Helmholtz-Bedingung zeigen</label>
   </div>
 
@@ -158,6 +160,11 @@
       Flanke der einen Spule genau die der anderen auf, und die Summe wird in der Mitte
       <b>flach</b>. Genau diese Stellung sucht man, wenn man ein gleichmäßiges Magnetfeld
       braucht.<br><br>
+
+      Die <b>Krümmung in der Mitte</b> sagt dir, auf welcher Seite du gerade stehst:
+      negativ, solange dort noch ein Gipfel ist, positiv, sobald eine Delle entstanden
+      ist. Dazwischen steht sie auf null. Die Zahl ist mit dem Spulenradius gemacht, hat
+      also keine Einheit — für große und für winzige Spulen steht dieselbe Zahl da.<br><br>
 
       Probiere auch: eine Spule abschalten, die Stromrichtung einer Spule umkehren, die
       Spulen länger machen.
@@ -253,23 +260,45 @@ function fieldAt(x){
   return { b1: b1, b2: b2, sum: b1 + b2 };
 }
 
-/* Halbe Breite des Bereichs um die Mitte, in dem die Summe um hoechstens
-   1 % von ihrem Mittenwert abweicht.  Null, wenn in der Mitte kein Feld
-   steht - dann ist eine relative Abweichung nicht definiert. */
-function homogeneous(){
+/* Kruemmung der Summenkurve in der Mitte, mit dem Spulenradius und dem
+   Mittenfeld dimensionslos gemacht:  K = r^2 * B''(0) / B(0).
+
+   Negativ heisst Gipfel in der Mitte, positiv heisst Delle, null heisst
+   flach - und flach ist die Mitte genau dann, wenn a = r ist.  Weil r^2
+   und B(0) herausgekuerzt sind, steht fuer jede Spulengroesse dieselbe
+   Zahl da; dass die Bedingung nicht von der Groesse abhaengt, ist damit
+   direkt ablesbar.
+
+   Hier stand frueher die halbe Breite des auf 1 % gleichmaessigen
+   Bereichs.  Die ist als SUCHGROESSE falsch: ihr Maximum liegt bei
+   a ~ 1,1 r, nicht bei a = r, weil man eine kleine Delle in der Mitte
+   gegen mehr Breite eintauschen kann.  Das ist physikalisch richtig und
+   fuer ein Experiment sogar nuetzlich - fuehrt beim Suchen aber an der
+   Helmholtz-Bedingung vorbei.
+
+   Null (also ein Strich), wenn in der Mitte kein Feld steht: bei
+   gegenlaeufigen Spulen ist B'' dort schon aus Symmetriegruenden null,
+   was mit Gleichmaessigkeit nichts zu tun hat. */
+function curvature(){
   const b0 = fieldAt(0).sum;
   if(b0 === 0) return null;
-  const tol = 0.01*Math.abs(b0);
-  // Die Schrittweite haengt am Spulenradius, nicht an einer festen Zahl:
-  // bei einer 1-cm-Spule ist die homogene Zone nur Millimeter breit und
-  // wuerde von einem 0,2-mm-Raster auf eine einzige Ziffer gerundet.
-  // Die Reichweite dagegen ist fest - die gemessene Groesse darf nicht
-  // davon abhaengen, wie weit das Bild gerade aufgezogen ist.
-  const lim = 0.45, step = Math.min(2e-4, state.d/400);
-  for(let x = step; x <= lim; x += step){
-    if(Math.abs(fieldAt(x).sum - b0) > tol) return x - step;
-  }
-  return lim;
+  const r = state.d/2;
+
+  // Stehen die Spulen sehr weit auseinander, ist zwischen ihnen gar kein
+  // Feld mehr - und was nicht da ist, ist auch nicht gekruemmt: K faellt
+  // dann von selbst wieder gegen null und stuende als dieselbe Null da
+  // wie in der gesuchten Stellung.  Gemessen bei d = 1 cm: bei a = 15,5 cm
+  // sind es 0,05 bei 0,05 % des Feldes.  Deshalb hier ein Strich, sobald
+  // die Mitte weniger als ein Zehntel des groessten Feldwerts traegt.
+  const lim = state.a/2 + state.L/2 + 2*r;
+  let bmax = Math.abs(b0);
+  for(let i = 1; i <= 240; i++)
+    bmax = Math.max(bmax, Math.abs(fieldAt(lim*i/240).sum));
+  if(Math.abs(b0) < 0.10*bmax) return null;
+
+  const h = r/50;
+  const b2 = (fieldAt(h).sum - 2*b0 + fieldAt(-h).sum)/(h*h);
+  return r*r*b2/b0;
 }
 
 /* ====================== Buehne, Masse, Zeichnen ====================== */
@@ -336,7 +365,7 @@ function draw(){
 /* ------------------------------ Diagramm ----------------------------- */
 /* Anzeigeschalter.  helm ist mit Absicht aus: die Seite soll die
    Bedingung nicht von sich aus verraten. */
-const ui = { single: true, band: true, helm: false };
+const ui = { single: true, helm: false };
 
 /* Messsonde auf der Achse, in Metern. */
 const probe = { x: 0 };
@@ -391,19 +420,6 @@ function drawGraph(){
   scan();
 
   const x0 = PXX(X_MIN), x1 = PXX(X_MAX);
-
-  // 1-%-Band um die Mitte
-  const hw = homogeneous();
-  if(ui.band && hw !== null && hw > 0){
-    ctx.fillStyle = 'rgba(125,255,196,0.10)';
-    ctx.fillRect(PXX(-hw), GY0, PXX(hw) - PXX(-hw), GY1 - GY0);
-    ctx.strokeStyle = 'rgba(125,255,196,0.30)';
-    ctx.lineWidth = 1; ctx.setLineDash([4,4]);
-    ctx.beginPath();
-    ctx.moveTo(PXX(-hw), GY0); ctx.lineTo(PXX(-hw), GY1);
-    ctx.moveTo(PXX( hw), GY0); ctx.lineTo(PXX( hw), GY1);
-    ctx.stroke(); ctx.setLineDash([]);
-  }
 
   // Gitter und Achsen
   ctx.strokeStyle = 'rgba(255,255,255,0.07)';
@@ -765,7 +781,7 @@ const SLIDERS = [
 const SWITCHES = [
   ['on1',  s => state.on1  = s], ['on2', s => state.on2 = s],
   ['rev2', s => state.rev2 = s],
-  ['cbSingle', s => ui.single = s], ['cbBand', s => ui.band = s],
+  ['cbSingle', s => ui.single = s],
   ['cbHelm',   s => ui.helm   = s]
 ];
 
@@ -784,7 +800,7 @@ function initControls(){
   for(const [id, apply] of SWITCHES){
     const cur = id === 'on1' ? state.on1 : id === 'on2' ? state.on2
               : id === 'rev2' ? state.rev2
-              : id === 'cbSingle' ? ui.single : id === 'cbBand' ? ui.band : ui.helm;
+              : id === 'cbSingle' ? ui.single : ui.helm;
     $(id).checked = cur;
     $(id).addEventListener('change', e => { apply(!!e.target.checked); syncAll(); });
   }
@@ -813,12 +829,11 @@ function syncAll(){
 
   const mid = fieldAt(0).sum;
   $('outB').textContent = mT(mid);
-  const hw = homogeneous();
-  // Unter einem Zentimeter in Millimetern: sonst bliebe von der
-  // Halbweite einer kleinen Spule eine einzige Ziffer uebrig.
-  $('outHom').textContent = hw === null ? '–'
-    : hw < 0.01 ? '± ' + fmt(hw*1000, 1) + ' mm'
-                : '± ' + fmt(hw*100,  1) + ' cm';
+  // Betraege unter einer halben Anzeigestelle werden zu echter Null
+  // gerundet, sonst stuende genau dort, wo es flach wird, ein "−0,00".
+  const k = curvature();
+  $('outK').textContent = k === null ? '–'
+    : fmt(Math.abs(k) < 0.005 ? 0 : k, 2);
 
   const f = fieldAt(probe.x);
   $('outB1').textContent = mT(f.b1);
