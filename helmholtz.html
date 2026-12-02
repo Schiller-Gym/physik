@@ -116,11 +116,11 @@
   <div class="group">
     <h2>Spulen</h2>
     <div class="row"><label>Spulendurchmesser d</label><span class="val" id="vd"></span></div>
-    <input type="range" id="d" min="10" max="30" step="1" value="30">
+    <input type="range" id="d" min="1" max="30" step="1" value="30">
     <div class="hint">Radius r = <span id="outR">–</span></div>
 
     <div class="row"><label>Spulenabstand a</label><span class="val" id="va"></span></div>
-    <input type="range" id="a" min="0" max="40" step="1" value="28">
+    <input type="range" id="a" min="0" max="40" step="0.5" value="28">
 
     <div class="row"><label>Spulenlänge ℓ</label><span class="val" id="vlen"></span></div>
     <input type="range" id="len" min="0" max="20" step="0.5" value="2">
@@ -198,11 +198,16 @@
 const MU0   = 4e-7*Math.PI;
 const L_MIN = 2e-3;        // ab hier die Kreisring-Grenzform, in m
 
-/* Fester Bildausschnitt auf der Achse, aus den Reglermaxima abgeleitet,
-   damit die x-Abbildung zwischen zwei Einstellungen nie springt.
-   In Metern; die Beschriftung zeigt spaeter Zentimeter. */
-const X_MIN = -0.45;
-const X_MAX =  0.45;
+/* Gezeigter Ausschnitt auf der Achse, in Metern; die Beschriftung zeigt
+   spaeter Zentimeter.  Schulspulen reichen von handtellergross bis
+   fingerhutklein, und EIN fester Ausschnitt kann beides nicht zeigen:
+   auf +-45 cm waere eine 1-cm-Spule drei Pixel gross und ihr Feld eine
+   Nadel in der Bildmitte.  Der Ausschnitt folgt deshalb der Geometrie -
+   rastet aber auf feste Stufen ein, damit er beim Schieben eines
+   Reglers stehen bleibt, statt staendig mitzuwandern. */
+const ZOOM    = [0.015, 0.02, 0.03, 0.05, 0.075, 0.10, 0.15, 0.225, 0.30, 0.45];
+const OUTSIDE = 2.5;       // Aussenraum neben den Spulen, in Spulenradien
+let X_MIN = -0.45, X_MAX = 0.45;
 
 /* Laengen in Metern, d ist der DURCHMESSER. */
 const state = {
@@ -215,6 +220,16 @@ const state = {
   on2:  true,
   rev2: false   // Stromrichtung der zweiten Spule umgekehrt
 };
+
+/* Die Ausschnittsstufe, die gerade gebraucht wird: beide Spulen muessen
+   ganz hineinpassen, und daneben so viel Raum bleiben, dass man das Feld
+   abfallen sieht.  Oberhalb der groessten Stufe wird abgeschnitten - bei
+   40 cm Abstand und 20 cm langen Spulen ist das Bild ohnehin voll. */
+function viewSpan(){
+  const need = state.a/2 + state.L/2 + OUTSIDE*state.d/2;
+  for(const z of ZOOM) if(need <= z*1.000001) return z;
+  return ZOOM[ZOOM.length - 1];
+}
 
 /* Axiales Feld einer Spule, die bei c zentriert ist, am Ort x.  Tesla. */
 function coilB(x, c){
@@ -244,11 +259,17 @@ function fieldAt(x){
 function homogeneous(){
   const b0 = fieldAt(0).sum;
   if(b0 === 0) return null;
-  const tol = 0.01*Math.abs(b0), step = 2e-4;
-  for(let x = step; x <= X_MAX; x += step){
+  const tol = 0.01*Math.abs(b0);
+  // Die Schrittweite haengt am Spulenradius, nicht an einer festen Zahl:
+  // bei einer 1-cm-Spule ist die homogene Zone nur Millimeter breit und
+  // wuerde von einem 0,2-mm-Raster auf eine einzige Ziffer gerundet.
+  // Die Reichweite dagegen ist fest - die gemessene Groesse darf nicht
+  // davon abhaengen, wie weit das Bild gerade aufgezogen ist.
+  const lim = 0.45, step = Math.min(2e-4, state.d/400);
+  for(let x = step; x <= lim; x += step){
     if(Math.abs(fieldAt(x).sum - b0) > tol) return x - step;
   }
-  return X_MAX;
+  return lim;
 }
 
 /* ====================== Buehne, Masse, Zeichnen ====================== */
@@ -263,7 +284,8 @@ const $   = id => document.getElementById(id);
 
 const MARG_L = 62, MARG_R = 16, MARG_T = 14;
 const WIRE  = 13;              // Dicke des Wicklungsquerschnitts in px
-const R_MAX = 0.15;            // groesster Spulenradius, also d_max/2
+const R_MAX = 0.15;            // groesster einstellbarer Radius, d_max/2
+let R_CAP = R_MAX;             // groesster Radius, der auf DIESER Stufe vorkommt
 
 let W = 0, H = 0, DPR = 1, PPM = 1, OX = 0, SPLIT = 0, AXIS_Y = 0;
 
@@ -276,18 +298,25 @@ function layout(){
   // 60 % der Hoehe - gibt eine zweite.  Fehlte die zweite, fiele die
   // groesste Spule auf breiten, niedrigen Buehnen ganz aus ihrer
   // Bildhaelfte heraus.
+  // Erst die Ausschnittsstufe, dann daraus der Massstab.  Auf der Stufe z
+  // kann hoechstens z/OUTSIDE als Radius vorkommen - genau dann naemlich
+  // wird gerade noch nicht auf die naechste Stufe gewechselt; nach oben
+  // begrenzt zusaetzlich der groesste einstellbare Radius.
+  X_MAX = viewSpan(); X_MIN = -X_MAX;
+  R_CAP = Math.min(X_MAX/OUTSIDE, R_MAX);
   const usableW = W - MARG_L - MARG_R;
   const ppmW = usableW/(X_MAX - X_MIN);
-  const ppmH = (0.60*H/2 - WIRE/2 - COIL_PAD)/R_MAX;
+  const ppmH = (0.60*H/2 - WIRE/2 - COIL_PAD)/R_CAP;
   PPM = Math.min(ppmW, ppmH);
 
   // Bleibt Breite uebrig, wird die Achse darin zentriert.
   const spanPx = (X_MAX - X_MIN)*PPM;
   OX = MARG_L + (usableW - spanPx)/2 - X_MIN*PPM;
 
-  // Beides haengt nur an der Leinwandgroesse, an keinem Regler: das
-  // Diagramm darf beim Schieben nicht springen.
-  const need = 2*(R_MAX*PPM + WIRE/2 + COIL_PAD);
+  // Beides haengt nur an der Leinwandgroesse und an der Ausschnittsstufe,
+  // an keiner Reglerstellung innerhalb der Stufe: das Diagramm darf beim
+  // Schieben nicht springen.
+  const need = 2*(R_CAP*PPM + WIRE/2 + COIL_PAD);
   SPLIT  = Math.round(Math.min(H*0.58, H - need));
   AXIS_Y = SPLIT + (H - SPLIT)/2;
 }
@@ -397,11 +426,17 @@ function drawGraph(){
     ctx.fillText(fmt(b*1000, dec) + ' mT', MARG_L - 8, y);
   }
   ctx.textAlign = 'center'; ctx.textBaseline = 'top';
-  for(let xc = -40; xc <= 40; xc += 10){
-    const x = PXX(xc/100);
-    ctx.strokeStyle = xc === 0 ? 'rgba(255,255,255,0.16)' : 'rgba(255,255,255,0.05)';
+  // Auch die x-Marken stehen auf runden Schritten, und zwar passend zum
+  // Ausschnitt: auf +-1,5 cm waeren Zehnerschritte leer, auf +-45 cm
+  // waeren Millimeterschritte unlesbar.
+  const stepX = niceStep(X_MAX - X_MIN, 10);
+  const decX  = Math.max(0, Math.min(3, -Math.floor(Math.log10(stepX*100) + 1e-9)));
+  const kX    = Math.floor(X_MAX/stepX + 1e-9);
+  for(let k = -kX; k <= kX; k++){
+    const xm = k*stepX, x = PXX(xm);
+    ctx.strokeStyle = k === 0 ? 'rgba(255,255,255,0.16)' : 'rgba(255,255,255,0.05)';
     ctx.beginPath(); ctx.moveTo(x, GY0); ctx.lineTo(x, GY1); ctx.stroke();
-    ctx.fillText(xc + ' cm', x, GY1 + 6);
+    ctx.fillText(fmt(xm*100, decX) + ' cm', x, GY1 + 6);
   }
   // Nulllinie betonen
   ctx.strokeStyle = 'rgba(255,255,255,0.22)';
@@ -619,11 +654,20 @@ function drawSpacing(){
   ctx.stroke();
   ctx.font = '11.5px "Segoe UI",system-ui,sans-serif';
   ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
-  ctx.fillText('a = ' + fmt(state.a*100, 0) + ' cm', (xa + xb)/2, y - 5);
+  ctx.fillText('a = ' + cmLab(state.a), (xa + xb)/2, y - 5);
 }
 
 /* ----------------------------- Formatierung -------------------------- */
 function fmt(v, n){ return (isFinite(v) ? v.toFixed(n) : '–').replace('.', ','); }
+
+/* Zentimeter mit genau so vielen Stellen, wie der Wert braucht: "28 cm",
+   aber "0,5 cm".  Seit der Abstand in halben Zentimetern einstellbar ist
+   - was er sein muss, damit a = r auch bei einer 1-cm-Spule getroffen
+   werden kann - reicht eine feste Stellenzahl nicht mehr. */
+function cmLab(m){
+  const v = Math.round(m*1000)/10;
+  return fmt(v, Number.isInteger(v) ? 0 : 1) + ' cm';
+}
 
 /* ------------------------------ Messsonde ---------------------------- */
 /* Eine senkrechte Linie, die man ueber die Achse zieht.  Sie liest an
@@ -753,8 +797,15 @@ function mT(b){
 }
 
 function syncAll(){
-  $('vd').textContent     = fmt(state.d*100, 0) + ' cm';
-  $('va').textContent     = fmt(state.a*100, 0) + ' cm';
+  // Wird der Ausschnitt enger, darf die Sonde nicht draussen stehen
+  // bleiben: sonst zeigte die Anzeige drei Zahlen zu einer Stelle, die
+  // gar nicht im Bild ist.  viewSpan() haengt nur am Zustand, nicht an
+  // der Leinwand, also stimmt es hier schon vor dem Zeichnen.
+  const span = viewSpan();
+  probe.x = Math.max(-span, Math.min(span, probe.x));
+
+  $('vd').textContent     = cmLab(state.d);
+  $('va').textContent     = cmLab(state.a);
   $('vlen').textContent   = fmt(state.L*100, 1) + ' cm';
   $('vcur').textContent   = fmt(state.I, 2) + ' A';
   $('vturns').textContent = String(state.N);
@@ -763,13 +814,19 @@ function syncAll(){
   const mid = fieldAt(0).sum;
   $('outB').textContent = mT(mid);
   const hw = homogeneous();
-  $('outHom').textContent = hw === null ? '–' : '± ' + fmt(hw*100, 1) + ' cm';
+  // Unter einem Zentimeter in Millimetern: sonst bliebe von der
+  // Halbweite einer kleinen Spule eine einzige Ziffer uebrig.
+  $('outHom').textContent = hw === null ? '–'
+    : hw < 0.01 ? '± ' + fmt(hw*1000, 1) + ' mm'
+                : '± ' + fmt(hw*100,  1) + ' cm';
 
   const f = fieldAt(probe.x);
   $('outB1').textContent = mT(f.b1);
   $('outB2').textContent = mT(f.b2);
   $('outBS').textContent = mT(f.sum);
-  $('outX').textContent  = 'x = ' + fmt(probe.x*100, 1) + ' cm';
+  // Stellenzahl nach dem Ausschnitt - auf +-1,5 cm waere ein Zehntel
+  // Zentimeter die ganze Aufloesung der Anzeige.
+  $('outX').textContent  = 'x = ' + fmt(probe.x*100, span <= 0.05 ? 2 : 1) + ' cm';
 
   draw();
 }
