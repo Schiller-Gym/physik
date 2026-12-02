@@ -1,0 +1,801 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Helmholtz-Spulenpaar</title>
+<style>
+  :root{
+    --bg:#0b0f18; --panel:#131a27; --panel2:#1a2233; --line:#26314a;
+    --text:#e6ecf7; --muted:#8b98b3;
+    --c1:#4da3ff; --c2:#ff8a5c; --sum:#ffc857; --band:#7dffc4;
+  }
+  *{box-sizing:border-box;}
+  html,body{height:100%;margin:0;}
+  body{
+    background:var(--bg);color:var(--text);
+    font-family:"Segoe UI",system-ui,-apple-system,Roboto,sans-serif;
+    display:flex;overflow:hidden;
+  }
+
+  #sidebar{
+    width:340px;min-width:340px;height:100%;
+    background:var(--panel);border-right:1px solid var(--line);
+    overflow-y:auto;padding:16px 16px 40px;
+  }
+  #sidebar::-webkit-scrollbar{width:9px;}
+  #sidebar::-webkit-scrollbar-thumb{background:#2a3550;border-radius:5px;}
+
+  h1{font-size:17px;margin:0 0 2px;}
+  .sub{font-size:12px;color:var(--muted);margin-bottom:16px;}
+
+  .group{
+    background:var(--panel2);border:1px solid var(--line);
+    border-radius:10px;padding:12px;margin-bottom:12px;
+  }
+  .group > h2{
+    font-size:11px;text-transform:uppercase;letter-spacing:1.1px;
+    color:var(--muted);margin:0 0 10px;font-weight:600;
+  }
+
+  .row{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:4px;}
+  .row label{font-size:12.5px;color:#c3cde0;}
+  .val{font-size:12.5px;color:var(--sum);font-variant-numeric:tabular-nums;}
+  .hint{font-size:11px;color:var(--muted);margin:-8px 0 12px;}
+
+  input[type=range]{
+    -webkit-appearance:none;appearance:none;width:100%;height:4px;
+    background:#2c3752;border-radius:3px;outline:none;margin:5px 0 12px;
+  }
+  input[type=range]::-webkit-slider-thumb{
+    -webkit-appearance:none;width:15px;height:15px;border-radius:50%;
+    background:var(--sum);cursor:pointer;border:2px solid #1a2233;
+  }
+  input[type=range]::-moz-range-thumb{
+    width:13px;height:13px;border-radius:50%;background:var(--sum);
+    cursor:pointer;border:2px solid #1a2233;
+  }
+
+  .check{display:flex;align-items:center;gap:8px;margin-bottom:8px;font-size:12.5px;color:#c3cde0;cursor:pointer;}
+  .check:last-child{margin-bottom:0;}
+  .check input{accent-color:var(--sum);width:14px;height:14px;cursor:pointer;}
+  .check.c1{color:var(--c1);} .check.c2{color:var(--c2);}
+
+  .state{display:grid;grid-template-columns:auto 1fr;gap:6px 10px;font-size:12.5px;align-items:baseline;}
+  .state .k{color:var(--muted);}
+  .state .v{color:var(--text);font-variant-numeric:tabular-nums;}
+
+  .sum{
+    background:#101827;border:1px solid #2a3550;border-radius:9px;
+    padding:10px 12px;margin-top:9px;font-variant-numeric:tabular-nums;
+    font-size:14px;line-height:1.7;
+  }
+  .sum .b1{color:var(--c1);} .sum .b2{color:var(--c2);} .sum .bs{color:var(--sum);}
+  .sum .op{color:var(--muted);}
+
+  .legend{font-size:11.5px;color:var(--muted);line-height:1.7;}
+  .legend b{color:#c3cde0;font-weight:600;}
+  .note{
+    background:#22283a;border-left:3px solid #4d7fd0;
+    padding:7px 9px;border-radius:0 6px 6px 0;margin-top:9px;
+    font-size:11.5px;line-height:1.6;color:#a9b6cf;
+  }
+
+  #stage{flex:1;position:relative;height:100%;min-width:0;}
+  canvas{display:block;position:absolute;inset:0;touch-action:none;}
+
+  @media (max-width:900px){
+    body{flex-direction:column;overflow:auto;}
+    #sidebar{width:100%;min-width:0;height:auto;max-height:46vh;border-right:none;border-bottom:1px solid var(--line);}
+    #stage{height:54vh;flex:none;}
+  }
+</style>
+</head>
+<body>
+
+<div id="sidebar">
+  <h1>Helmholtz-Spulenpaar</h1>
+  <div class="sub">Das Feld zweier kurzer Spulen auf ihrer gemeinsamen Achse</div>
+
+  <div class="group">
+    <h2>Ablesen</h2>
+    <div class="state">
+      <span class="k">B in der Mitte</span><span class="v" id="outB">–</span>
+      <span class="k">auf 1 % gleichmäßig</span><span class="v" id="outHom">–</span>
+    </div>
+    <div class="sum">
+      <span class="b1" id="outB1">–</span>
+      <span class="op"> + </span><span class="b2" id="outB2">–</span>
+      <span class="op"> = </span><span class="bs" id="outBS">–</span>
+      <div style="font-size:11.5px;color:var(--muted);margin-top:2px;">
+        bei <span id="outX">–</span> &middot; Punkt im Diagramm verschieben
+      </div>
+    </div>
+  </div>
+
+  <div class="group">
+    <h2>Spulen</h2>
+    <div class="row"><label>Spulendurchmesser d</label><span class="val" id="vd"></span></div>
+    <input type="range" id="d" min="10" max="30" step="1" value="30">
+    <div class="hint">Radius r = <span id="outR">–</span></div>
+
+    <div class="row"><label>Spulenabstand a</label><span class="val" id="va"></span></div>
+    <input type="range" id="a" min="0" max="40" step="1" value="28">
+
+    <div class="row"><label>Spulenlänge ℓ</label><span class="val" id="vlen"></span></div>
+    <input type="range" id="len" min="0" max="20" step="0.5" value="2">
+
+    <div class="row"><label>Spulenstrom I</label><span class="val" id="vcur"></span></div>
+    <input type="range" id="cur" min="0" max="3" step="0.05" value="1">
+
+    <div class="row"><label>Windungen N</label><span class="val" id="vturns"></span></div>
+    <input type="range" id="turns" min="10" max="500" step="10" value="130">
+  </div>
+
+  <div class="group">
+    <h2>Schalten</h2>
+    <label class="check c1"><input type="checkbox" id="on1" checked> Spule 1 eingeschaltet</label>
+    <label class="check c2"><input type="checkbox" id="on2" checked> Spule 2 eingeschaltet</label>
+    <label class="check"><input type="checkbox" id="rev2"> Stromrichtung der Spule 2 umkehren</label>
+  </div>
+
+  <div class="group">
+    <h2>Darstellung</h2>
+    <label class="check"><input type="checkbox" id="cbSingle" checked> Einzelfelder zeigen</label>
+    <label class="check"><input type="checkbox" id="cbBand" checked> Bereich zeigen, in dem das Feld auf 1 % konstant ist</label>
+    <label class="check"><input type="checkbox" id="cbHelm"> Helmholtz-Bedingung zeigen</label>
+  </div>
+
+  <div class="group">
+    <h2>Worum es geht</h2>
+    <div class="legend">
+      Jede Spule hat für sich ein Feld, das in ihrer Mitte am größten ist und nach beiden
+      Seiten abfällt. Stehen zwei Spulen hintereinander, <b>addieren sich die beiden
+      Felder</b> an jeder Stelle der Achse — mehr steckt nicht dahinter.<br><br>
+
+      Schiebe die Spulen auseinander: Bei großem Abstand bleiben zwei getrennte Berge
+      stehen, dazwischen eine Mulde. Schiebe sie zusammen: Irgendwann füllt die abfallende
+      Flanke der einen Spule genau die der anderen auf, und die Summe wird in der Mitte
+      <b>flach</b>. Genau diese Stellung sucht man, wenn man ein gleichmäßiges Magnetfeld
+      braucht.<br><br>
+
+      Probiere auch: eine Spule abschalten, die Stromrichtung einer Spule umkehren, die
+      Spulen länger machen.
+    </div>
+    <div class="note"><b>Gerechnet wird</b> das Feld auf der gemeinsamen Achse, exakt, für
+      Spulen endlicher Länge. Neben der Achse sieht das Feld anders aus; davon zeigt
+      diese Seite nichts.</div>
+  </div>
+</div>
+
+<div id="stage"><canvas id="cv"></canvas></div>
+
+<script>
+"use strict";
+
+/* =====================================================================
+   Helmholtz-Spulenpaar: das Feld auf der gemeinsamen Achse.
+
+   Zwei baugleiche kurze Spulen stehen koaxial im Abstand a, Mitte zu
+   Mitte, symmetrisch um x = 0.  Auf der Achse ist das Feld einer Spule
+   endlicher Laenge geschlossen angebbar:
+
+       B(x) = mu0*N*I/(2L) * [ (x-z1)/sqrt((x-z1)^2+R^2)
+                             - (x-z2)/sqrt((x-z2)^2+R^2) ]
+
+   mit den Spulenenden z1 = c - L/2 und z2 = c + L/2.  Laesst man L
+   gegen null gehen, wird daraus von selbst die Kreisring-Formel
+
+       B(x) = mu0*N*I*R^2 / (2*((x-c)^2+R^2)^{3/2}).
+
+   Unterhalb von L_MIN rechnet der Code mit dieser Grenzform, weil die
+   eckige Klammer dort zur Differenz zweier fast gleicher Zahlen wird.
+
+   Einheiten im Rechenteil durchgehend SI: Meter, Ampere, Tesla.  Erst
+   die Anzeige rechnet in cm und mT um.
+   ===================================================================== */
+
+const MU0   = 4e-7*Math.PI;
+const L_MIN = 2e-3;        // ab hier die Kreisring-Grenzform, in m
+
+/* Fester Bildausschnitt auf der Achse, aus den Reglermaxima abgeleitet,
+   damit die x-Abbildung zwischen zwei Einstellungen nie springt.
+   In Metern; die Beschriftung zeigt spaeter Zentimeter. */
+const X_MIN = -0.45;
+const X_MAX =  0.45;
+
+/* Laengen in Metern, d ist der DURCHMESSER. */
+const state = {
+  d:  0.30,     // Spulendurchmesser
+  a:  0.28,     // Spulenabstand, Mitte zu Mitte
+  L:  0.02,     // Spulenlaenge
+  I:  1.0,      // Spulenstrom
+  N:  130,      // Windungen
+  on1:  true,
+  on2:  true,
+  rev2: false   // Stromrichtung der zweiten Spule umgekehrt
+};
+
+/* Axiales Feld einer Spule, die bei c zentriert ist, am Ort x.  Tesla. */
+function coilB(x, c){
+  const R = state.d/2;
+  const u = x - c;
+  if(state.L < L_MIN){
+    return MU0*state.N*state.I*R*R / (2*Math.pow(u*u + R*R, 1.5));
+  }
+  const h  = state.L/2;
+  const u1 = u + h, u2 = u - h;        // Abstand zu den beiden Enden
+  return MU0*state.N*state.I/(2*state.L)
+       * ( u1/Math.sqrt(u1*u1 + R*R) - u2/Math.sqrt(u2*u2 + R*R) );
+}
+
+/* Beide Einzelfelder und ihre Summe am Ort x.  Tesla. */
+function fieldAt(x){
+  const s1 = state.on1 ? 1 : 0;
+  const s2 = state.on2 ? (state.rev2 ? -1 : 1) : 0;
+  const b1 = s1 ? s1*coilB(x, -state.a/2) : 0;
+  const b2 = s2 ? s2*coilB(x,  state.a/2) : 0;
+  return { b1: b1, b2: b2, sum: b1 + b2 };
+}
+
+/* Halbe Breite des Bereichs um die Mitte, in dem die Summe um hoechstens
+   1 % von ihrem Mittenwert abweicht.  Null, wenn in der Mitte kein Feld
+   steht - dann ist eine relative Abweichung nicht definiert. */
+function homogeneous(){
+  const b0 = fieldAt(0).sum;
+  if(b0 === 0) return null;
+  const tol = 0.01*Math.abs(b0), step = 2e-4;
+  for(let x = step; x <= X_MAX; x += step){
+    if(Math.abs(fieldAt(x).sum - b0) > tol) return x - step;
+  }
+  return X_MAX;
+}
+
+/* ====================== Buehne, Masse, Zeichnen ====================== */
+/* Diagramm oben, Spulen unten, eine gemeinsame x-Abbildung.  Der
+   Massstab der Spulenzeichnung ist in x und y derselbe - nur dann kann
+   man "Abstand gleich Radius" ueberhaupt sehen.  Daraus folgt die
+   Aufteilung der Hoehe und die Obergrenze des Durchmessers. */
+
+const cv  = document.getElementById('cv');
+const ctx = cv.getContext('2d');
+const $   = id => document.getElementById(id);
+
+const MARG_L = 62, MARG_R = 16, MARG_T = 14;
+const WIRE  = 13;              // Dicke des Wicklungsquerschnitts in px
+const R_MAX = 0.15;            // groesster Spulenradius, also d_max/2
+
+let W = 0, H = 0, DPR = 1, PPM = 1, OX = 0, SPLIT = 0, AXIS_Y = 0;
+
+const COIL_PAD = 34;           // Luft ueber und unter der groessten Spule
+
+function layout(){
+  // Der Massstab ist in x und y derselbe, sonst waere "Abstand gleich
+  // Radius" nicht ablesbar.  Er muss deshalb BEIDE Richtungen erfuellen:
+  // die Breite gibt eine Obergrenze, und die Spulenhaelfte - hoechstens
+  // 60 % der Hoehe - gibt eine zweite.  Fehlte die zweite, fiele die
+  // groesste Spule auf breiten, niedrigen Buehnen ganz aus ihrer
+  // Bildhaelfte heraus.
+  const usableW = W - MARG_L - MARG_R;
+  const ppmW = usableW/(X_MAX - X_MIN);
+  const ppmH = (0.60*H/2 - WIRE/2 - COIL_PAD)/R_MAX;
+  PPM = Math.min(ppmW, ppmH);
+
+  // Bleibt Breite uebrig, wird die Achse darin zentriert.
+  const spanPx = (X_MAX - X_MIN)*PPM;
+  OX = MARG_L + (usableW - spanPx)/2 - X_MIN*PPM;
+
+  // Beides haengt nur an der Leinwandgroesse, an keinem Regler: das
+  // Diagramm darf beim Schieben nicht springen.
+  const need = 2*(R_MAX*PPM + WIRE/2 + COIL_PAD);
+  SPLIT  = Math.round(Math.min(H*0.58, H - need));
+  AXIS_Y = SPLIT + (H - SPLIT)/2;
+}
+/* Die eine gemeinsame x-Abbildung.  Haengt nur an der Leinwandbreite,
+   an keinem Regler - sonst wuerde die Kurve beim Schieben wandern. */
+const PXX = x => OX + x*PPM;
+
+function draw(){
+  layout();
+  ctx.fillStyle = '#0b0f18';
+  ctx.fillRect(0, 0, W, H);
+  if(typeof drawGraph === 'function') drawGraph();
+  drawCoils();
+  if(typeof drawProbe === 'function') drawProbe();
+}
+
+/* ------------------------------ Diagramm ----------------------------- */
+/* Anzeigeschalter.  helm ist mit Absicht aus: die Seite soll die
+   Bedingung nicht von sich aus verraten. */
+const ui = { single: true, band: true, helm: false };
+
+/* Messsonde auf der Achse, in Metern. */
+const probe = { x: 0 };
+
+const AXLAB = 26;                        // Platz unter dem Diagramm fuer cm
+let GY0 = 0, GY1 = 0, BFULL = 1e-3, SYM = false;
+
+/* Vollausschlag der B-Achse in Tesla: der groesste gezeichnete Betrag,
+   auf eine runde Stufe aufgerundet.  Faellt auf 1 mT zurueck, wenn gar
+   kein Feld da ist - sonst waere die Achse nicht zeichenbar. */
+function niceUp(v){
+  if(!(v > 0)) return 1e-3;
+  const e = Math.pow(10, Math.floor(Math.log10(v)));
+  for(const m of [1, 2, 2.5, 5, 10]) if(v <= m*e*1.0000001) return m*e;
+  return 10*e;
+}
+/* Runder Markenabstand - nur 1, 2 oder 5 mal eine Zehnerpotenz, damit
+   die Beschriftung immer mit wenigen Stellen exakt aufgeht. */
+function niceStep(range, target){
+  if(!(range > 0)) return 1;
+  const raw = range/target;
+  const e = Math.pow(10, Math.floor(Math.log10(raw)));
+  for(const m of [1, 2, 5, 10]) if(raw <= m*e*1.0000001) return m*e;
+  return 10*e;
+}
+function scan(){
+  let hi = 0, lo = 0;
+  const px0 = Math.round(PXX(X_MIN)), px1 = Math.round(PXX(X_MAX));
+  for(let p = px0; p <= px1; p++){
+    const f = fieldAt((p - OX)/PPM);
+    const vs = ui.single ? [f.sum, f.b1, f.b2] : [f.sum];
+    for(const v of vs){ if(v > hi) hi = v; if(v < lo) lo = v; }
+  }
+  SYM   = lo < 0;
+  BFULL = niceUp(Math.max(hi, -lo));
+}
+function yScale(){ return BFULL; }
+
+/* Feldwert -> Pixel.  Bei rein positivem Feld liegt die Null unten,
+   sobald negative Werte vorkommen in der Mitte. */
+function PYY(b){
+  if(SYM){
+    const mid = (GY0 + GY1)/2;
+    return mid - b/BFULL*((GY1 - GY0)/2);
+  }
+  return GY1 - b/BFULL*(GY1 - GY0);
+}
+
+function drawGraph(){
+  GY0 = MARG_T;
+  GY1 = SPLIT - AXLAB;
+  scan();
+
+  const x0 = PXX(X_MIN), x1 = PXX(X_MAX);
+
+  // 1-%-Band um die Mitte
+  const hw = homogeneous();
+  if(ui.band && hw !== null && hw > 0){
+    ctx.fillStyle = 'rgba(125,255,196,0.10)';
+    ctx.fillRect(PXX(-hw), GY0, PXX(hw) - PXX(-hw), GY1 - GY0);
+    ctx.strokeStyle = 'rgba(125,255,196,0.30)';
+    ctx.lineWidth = 1; ctx.setLineDash([4,4]);
+    ctx.beginPath();
+    ctx.moveTo(PXX(-hw), GY0); ctx.lineTo(PXX(-hw), GY1);
+    ctx.moveTo(PXX( hw), GY0); ctx.lineTo(PXX( hw), GY1);
+    ctx.stroke(); ctx.setLineDash([]);
+  }
+
+  // Gitter und Achsen
+  ctx.strokeStyle = 'rgba(255,255,255,0.07)';
+  ctx.lineWidth = 1;
+  ctx.font = '11px "Segoe UI",system-ui,sans-serif';
+  ctx.fillStyle = 'rgba(139,152,179,0.9)';
+  ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+  // Die Marken sitzen auf runden Schritten, nicht auf Vierteln des
+  // Vollausschlags: ein Viertel von 1 mT ist 0,25 und wuerde mit einer
+  // Nachkommastelle als "0,3" dastehen - auf einer Seite, von der man
+  // Feldwerte ablesen soll, ist das ein Lesefehler.  Die Stellenzahl
+  // folgt dem Schritt, nicht dem Vollausschlag, sonst fallen bei kleinen
+  // Feldern alle Marken auf "0,00" zusammen.
+  const stepT = niceStep((SYM ? 2 : 1)*BFULL, 5);
+  const dec   = Math.max(0, Math.min(6, -Math.floor(Math.log10(stepT*1000))));
+  const kMax  = Math.round(BFULL/stepT);
+  for(let k = SYM ? -kMax : 0; k <= kMax; k++){
+    const b = k*stepT, y = PYY(b);
+    ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x1, y); ctx.stroke();
+    ctx.fillText(fmt(b*1000, dec) + ' mT', MARG_L - 8, y);
+  }
+  ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+  for(let xc = -40; xc <= 40; xc += 10){
+    const x = PXX(xc/100);
+    ctx.strokeStyle = xc === 0 ? 'rgba(255,255,255,0.16)' : 'rgba(255,255,255,0.05)';
+    ctx.beginPath(); ctx.moveTo(x, GY0); ctx.lineTo(x, GY1); ctx.stroke();
+    ctx.fillText(xc + ' cm', x, GY1 + 6);
+  }
+  // Nulllinie betonen
+  ctx.strokeStyle = 'rgba(255,255,255,0.22)';
+  ctx.beginPath(); ctx.moveTo(x0, PYY(0)); ctx.lineTo(x1, PYY(0)); ctx.stroke();
+
+  // Kurven
+  if(ui.single){
+    curve(f => f.b1, 'rgba(77,163,255,0.95)', 1.6, [6,4]);
+    curve(f => f.b2, 'rgba(255,138,92,0.95)', 1.6, [6,4]);
+  }
+  curve(f => f.sum, 'rgba(255,200,87,1)', 2.6, null);
+
+  // Legende
+  ctx.font = '11.5px "Segoe UI",system-ui,sans-serif';
+  ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+  let ly = GY0 + 4;
+  const entries = ui.single
+    ? [['Summe', 'rgba(255,200,87,1)'], ['Spule 1', 'rgba(77,163,255,0.95)'], ['Spule 2', 'rgba(255,138,92,0.95)']]
+    : [['Summe', 'rgba(255,200,87,1)']];
+  for(const [t, c] of entries){
+    ctx.fillStyle = c; ctx.fillText('— ' + t, MARG_L + 8, ly); ly += 16;
+  }
+}
+
+/* Eine Kurve, ein Stuetzpunkt je Pixel. */
+function curve(pick, color, width, dash){
+  const px0 = Math.round(PXX(X_MIN)), px1 = Math.round(PXX(X_MAX));
+  ctx.strokeStyle = color; ctx.lineWidth = width;
+  if(dash) ctx.setLineDash(dash);
+  ctx.beginPath();
+  for(let p = px0; p <= px1; p++){
+    const y = PYY(pick(fieldAt((p - OX)/PPM)));
+    if(p === px0) ctx.moveTo(p, y); else ctx.lineTo(p, y);
+  }
+  ctx.stroke();
+  if(dash) ctx.setLineDash([]);
+}
+
+/* --------------------------- Spulen im Schnitt ----------------------- */
+function drawCoils(){
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(0, SPLIT, W, H - SPLIT);
+  ctx.clip();
+
+  // Achse
+  ctx.strokeStyle = 'rgba(255,255,255,0.13)';
+  ctx.lineWidth = 1; ctx.setLineDash([7,6]);
+  ctx.beginPath(); ctx.moveTo(PXX(X_MIN), AXIS_Y); ctx.lineTo(PXX(X_MAX), AXIS_Y); ctx.stroke();
+  ctx.setLineDash([]);
+
+  drawAxisField();
+  coil(-state.a/2, state.on1, false, 'var1');
+  coil( state.a/2, state.on2, state.rev2, 'var2');
+
+  drawSpacing();
+  if(ui.helm) drawHelmHint();
+  ctx.restore();
+}
+
+/* Nur auf Wunsch: die Auflösung.  Standardmaessig aus, damit die
+   Schueler die Stellung selbst suchen. */
+function drawHelmHint(){
+  const r = state.d/2, met = Math.abs(state.a - r) < 0.006;
+  const y = SPLIT + 16;
+  ctx.font = '12px "Segoe UI",system-ui,sans-serif';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+  ctx.fillStyle = met ? 'rgba(125,255,196,0.95)' : 'rgba(139,152,179,0.9)';
+  ctx.fillText('Helmholtz-Bedingung: a = r'
+    + (met ? '  –  erfüllt' : '  –  noch nicht (a = ' + fmt(state.a*100, 0)
+             + ' cm, r = ' + fmt(r*100, 1) + ' cm)'), W/2, y);
+
+  // Marke, wo der Abstand stehen muesste
+  ctx.strokeStyle = 'rgba(125,255,196,0.55)';
+  ctx.setLineDash([4,3]); ctx.lineWidth = 1.2;
+  for(const s of [-1, 1]){
+    const x = PXX(s*r/2);
+    ctx.beginPath(); ctx.moveTo(x, AXIS_Y - 8); ctx.lineTo(x, AXIS_Y + 8); ctx.stroke();
+  }
+  ctx.setLineDash([]);
+}
+
+/* Das Feld auf der Achse als Pfeilreihe.  Dasselbe B wie im Diagramm
+   darueber, nur raeumlich statt als Kurve - so sieht man, dass die
+   Kurve etwas ueber den Raum zwischen den Spulen aussagt.  Bei
+   entgegengesetzten Stroemen drehen die Pfeile links und rechts
+   gegeneinander, und in der Mitte verschwinden sie. */
+function drawAxisField(){
+  let bmax = 0;
+  for(let p = 0; p <= 48; p++){
+    const x = X_MIN + (X_MAX - X_MIN)*p/48;
+    bmax = Math.max(bmax, Math.abs(fieldAt(x).sum));
+  }
+  if(bmax <= 0) return;
+
+  const step = 34;
+  const x0 = PXX(X_MIN) + step/2, x1 = PXX(X_MAX);
+  for(let px = x0; px < x1; px += step){
+    const b = fieldAt((px - OX)/PPM).sum;
+    const f = Math.abs(b)/bmax;
+    if(f < 0.03) continue;
+    const len = 5 + 15*f;
+    const dir = b > 0 ? 1 : -1;
+    const a = 0.12 + 0.5*f;
+    ctx.strokeStyle = 'rgba(255,200,87,' + a + ')';
+    ctx.fillStyle   = 'rgba(255,200,87,' + a + ')';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(px - dir*len, AXIS_Y); ctx.lineTo(px + dir*len, AXIS_Y);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(px + dir*len, AXIS_Y);
+    ctx.lineTo(px + dir*(len - 5), AXIS_Y - 3.5);
+    ctx.lineTo(px + dir*(len - 5), AXIS_Y + 3.5);
+    ctx.closePath(); ctx.fill();
+  }
+
+  ctx.font = '11px "Segoe UI",system-ui,sans-serif';
+  ctx.textAlign = 'left'; ctx.textBaseline = 'bottom';
+  ctx.fillStyle = 'rgba(255,200,87,0.55)';
+  ctx.fillText('Feld auf der Achse', PXX(X_MIN) + 4, AXIS_Y - 10);
+}
+
+/* Eine Spule im Laengsschnitt: zwei Wicklungsquerschnitte bei y = +-R,
+   mit Kreuz- und Punktzeichen fuer die Stromrichtung. */
+function coil(c, on, rev, which){
+  const col  = which === 'var1' ? [77,163,255] : [255,138,92];
+  const rgba = (a) => 'rgba(' + col[0] + ',' + col[1] + ',' + col[2] + ',' + a + ')';
+  const Rpx  = state.d/2*PPM;
+  const Lpx  = Math.max(7, state.L*PPM);     // L = 0 bleibt sichtbar
+  const x0   = PXX(c) - Lpx/2;
+  const cx   = PXX(c);
+
+  // Durchmesserlinie: verbindet die beiden Wicklungsquerschnitte, damit
+  // man sie als eine Spule liest und nicht als zwei Striche.
+  ctx.strokeStyle = rgba(on ? 0.40 : 0.18);
+  ctx.setLineDash([3,4]); ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(cx, AXIS_Y - Rpx); ctx.lineTo(cx, AXIS_Y + Rpx);
+  ctx.stroke(); ctx.setLineDash([]);
+
+  ctx.fillStyle   = on ? rgba(0.32) : rgba(0.08);
+  ctx.strokeStyle = on ? rgba(0.9)  : rgba(0.28);
+  ctx.lineWidth = 1.3;
+  for(const s of [-1, 1]){
+    const y0 = AXIS_Y + s*Rpx - WIRE/2;
+    ctx.beginPath(); ctx.rect(x0, y0, Lpx, WIRE);
+    ctx.fill(); ctx.stroke();
+    if(on) currentMarks(x0, y0, Lpx, s, rev, rgba);
+  }
+
+  // Radiusmass auf der oberen Haelfte, mit denselben Endstrichen und
+  // demselben Zahlenwert wie das Abstandsmass.  Die ganze Entdeckung der
+  // Seite ist, dass diese beiden Groessen gleich werden - dann muss man
+  // sie auch beide ablesen koennen.
+  ctx.strokeStyle = rgba(0.55); ctx.fillStyle = rgba(0.9);
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(cx - 4, AXIS_Y);       ctx.lineTo(cx + 4, AXIS_Y);
+  ctx.moveTo(cx - 4, AXIS_Y - Rpx); ctx.lineTo(cx + 4, AXIS_Y - Rpx);
+  ctx.moveTo(cx, AXIS_Y);           ctx.lineTo(cx, AXIS_Y - Rpx);
+  ctx.stroke();
+  ctx.font = '11px "Segoe UI",system-ui,sans-serif';
+  // Nach aussen setzen, damit die beiden Beschriftungen bei kleinem
+  // Abstand nicht uebereinanderliegen.
+  const out = which === 'var1' ? -1 : 1;
+  ctx.textAlign = out < 0 ? 'right' : 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('r = ' + fmt(state.d*50, 1) + ' cm', cx + out*7, AXIS_Y - Rpx/2);
+
+  // Name ueber der oberen Wicklung - unter der unteren waere er bei
+  // grossem Durchmesser aus dem Bild gefallen.
+  ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+  ctx.font = '11.5px "Segoe UI",system-ui,sans-serif';
+  ctx.fillStyle = rgba(on ? 0.95 : 0.45);
+  ctx.fillText(which === 'var1' ? 'Spule 1' : 'Spule 2', cx, AXIS_Y - Rpx - WIRE/2 - 5);
+}
+
+/* Kreuz = Strom in die Ebene hinein, Punkt = heraus.  Oben und unten
+   entgegengesetzt, weil der Draht um die Achse herumlaeuft; kehrt man
+   den Strom um, tauschen beide. */
+function currentMarks(x0, y0, Lpx, s, rev, rgba){
+  const into = rev ? (s < 0) : (s > 0);
+  const n = Math.max(1, Math.min(6, Math.floor(Lpx/11)));
+  const yc = y0 + WIRE/2;
+  ctx.strokeStyle = rgba(0.95); ctx.fillStyle = rgba(0.95);
+  ctx.lineWidth = 1.2;
+  for(let i = 0; i < n; i++){
+    const xc = x0 + Lpx*(i + 0.5)/n;
+    if(into){
+      ctx.beginPath();
+      ctx.moveTo(xc-2.3, yc-2.3); ctx.lineTo(xc+2.3, yc+2.3);
+      ctx.moveTo(xc+2.3, yc-2.3); ctx.lineTo(xc-2.3, yc+2.3);
+      ctx.stroke();
+    } else {
+      ctx.beginPath(); ctx.arc(xc, yc, 1.7, 0, 6.2832); ctx.fill();
+    }
+  }
+}
+
+/* Massline fuer den Spulenabstand, unter den Spulen. */
+function drawSpacing(){
+  // Unter die Wicklungen, mit so viel Luft, dass auch die Schrift
+  // darueber frei bleibt - der Platz dafuer steckt in COIL_PAD.
+  const Rpx = state.d/2*PPM;
+  const y   = AXIS_Y + Rpx + WIRE/2 + COIL_PAD - 8;
+  const xa = PXX(-state.a/2), xb = PXX(state.a/2);
+  ctx.strokeStyle = 'rgba(139,152,179,0.65)';
+  ctx.fillStyle   = 'rgba(195,205,224,0.9)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(xa, y - 6); ctx.lineTo(xa, y + 6);
+  ctx.moveTo(xb, y - 6); ctx.lineTo(xb, y + 6);
+  ctx.moveTo(xa, y); ctx.lineTo(xb, y);
+  ctx.stroke();
+  ctx.font = '11.5px "Segoe UI",system-ui,sans-serif';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+  ctx.fillText('a = ' + fmt(state.a*100, 0) + ' cm', (xa + xb)/2, y - 5);
+}
+
+/* ----------------------------- Formatierung -------------------------- */
+function fmt(v, n){ return (isFinite(v) ? v.toFixed(n) : '–').replace('.', ','); }
+
+/* ------------------------------ Messsonde ---------------------------- */
+/* Eine senkrechte Linie, die man ueber die Achse zieht.  Sie liest an
+   ihrer Stelle beide Einzelfelder und die Summe ab - damit wird die
+   Ueberlagerung von einer Kurvenform zu drei Zahlen.
+   Nur die x-Richtung zaehlt, eine y-Koordinate braucht es nicht. */
+
+function xFromEvent(e){
+  const r = cv.getBoundingClientRect();
+  // OX und PPM sind CSS-Pixel: die Leinwand ist einmal um DPR
+  // transformiert worden, der Zeiger kommt ohnehin in CSS-Pixeln.
+  const x = (e.clientX - r.left - OX)/PPM;
+  return Math.max(X_MIN, Math.min(X_MAX, x));
+}
+
+function drawProbe(){
+  const x = PXX(probe.x), f = fieldAt(probe.x);
+
+  ctx.strokeStyle = 'rgba(230,236,247,0.5)';
+  ctx.lineWidth = 1.2; ctx.setLineDash([5,4]);
+  ctx.beginPath(); ctx.moveTo(x, GY0); ctx.lineTo(x, H - 40); ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Punkte auf den drei Kurven
+  const dots = ui.single
+    ? [[f.b1, 'rgba(77,163,255,1)'], [f.b2, 'rgba(255,138,92,1)'], [f.sum, 'rgba(255,200,87,1)']]
+    : [[f.sum, 'rgba(255,200,87,1)']];
+  for(const [b, c] of dots){
+    const y = PYY(b);
+    ctx.fillStyle = '#0b0f18';
+    ctx.beginPath(); ctx.arc(x, y, 5.2, 0, 6.2832); ctx.fill();
+    ctx.fillStyle = c;
+    ctx.beginPath(); ctx.arc(x, y, 3.4, 0, 6.2832); ctx.fill();
+  }
+
+  // Griff auf der Nulllinie
+  ctx.fillStyle = 'rgba(230,236,247,0.92)';
+  ctx.beginPath();
+  ctx.moveTo(x, PYY(0) - 7); ctx.lineTo(x + 6, PYY(0)); ctx.lineTo(x, PYY(0) + 7);
+  ctx.lineTo(x - 6, PYY(0)); ctx.closePath(); ctx.fill();
+
+  // Die drei Zahlen neben der Linie
+  const lines = [
+    [mT(f.b1) + '  (Spule 1)', 'rgba(77,163,255,1)'],
+    [mT(f.b2) + '  (Spule 2)', 'rgba(255,138,92,1)'],
+    [mT(f.sum) + '  zusammen', 'rgba(255,200,87,1)']
+  ];
+  ctx.font = '12px "Segoe UI",system-ui,sans-serif';
+  const wBox = Math.max.apply(null, lines.map(l => ctx.measureText(l[0]).width)) + 16;
+  const right = x + 10 + wBox > W - 6;
+  const bx = right ? x - 10 - wBox : x + 10;
+  const by = GY0 + 6;
+  ctx.fillStyle = 'rgba(11,15,24,0.82)';
+  ctx.fillRect(bx, by, wBox, 58);
+  ctx.strokeStyle = 'rgba(38,49,74,1)'; ctx.lineWidth = 1;
+  ctx.strokeRect(bx, by, wBox, 58);
+  ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+  let ly = by + 6;
+  for(const [t, c] of lines){ ctx.fillStyle = c; ctx.fillText(t, bx + 8, ly); ly += 16; }
+}
+
+/* Zeigerbedienung: ein Zug irgendwo auf der Leinwand setzt die Sonde. */
+let dragging = false;
+cv.addEventListener('pointerdown', e => {
+  // Nur die primaere Taste. Sonst springt ein Rechtsklick mit der Sonde
+  // und laesst, waehrend das Kontextmenue aufgeht, ein Ziehen haengen.
+  if(e.button !== undefined && e.button !== 0) return;
+  dragging = true;
+  if(cv.setPointerCapture) cv.setPointerCapture(e.pointerId);
+  probe.x = xFromEvent(e);
+  syncAll();
+});
+cv.addEventListener('pointermove', e => {
+  if(!dragging) return;
+  e.preventDefault();
+  probe.x = xFromEvent(e);
+  syncAll();
+});
+const endDrag = () => { dragging = false; };
+cv.addEventListener('pointerup', endDrag);
+cv.addEventListener('pointercancel', endDrag);
+
+/* ===================== Bedienelemente und Anzeigen =================== */
+/* state und ui sind die Quelle der Wahrheit; initControls schreibt sie in
+   die Eingabefelder und haengt die Ereignisse an.  Umgekehrt liest nichts
+   ausserhalb der Ereignisbehandlung aus dem Dokument. */
+
+const SLIDERS = [
+  ['d',     'd', 100],   // Regler in cm -> state in m
+  ['a',     'a', 100],
+  ['len',   'L', 100],
+  ['cur',   'I',   1],
+  ['turns', 'N',   1]
+];
+const SWITCHES = [
+  ['on1',  s => state.on1  = s], ['on2', s => state.on2 = s],
+  ['rev2', s => state.rev2 = s],
+  ['cbSingle', s => ui.single = s], ['cbBand', s => ui.band = s],
+  ['cbHelm',   s => ui.helm   = s]
+];
+
+function initControls(){
+  for(const [id, key, div] of SLIDERS){
+    // Runden, sonst schreibt 0,28 * 100 die Zeichenkette
+    // "28.000000000000004" in den Regler.
+    const v = key === 'N' ? state.N : Math.round(state[key]*div*1000)/1000;
+    $(id).value = String(v);
+    $(id).addEventListener('input', e => {
+      const v = parseFloat(e.target.value);
+      if(key === 'N') state.N = Math.round(v); else state[key] = v/div;
+      syncAll();
+    });
+  }
+  for(const [id, apply] of SWITCHES){
+    const cur = id === 'on1' ? state.on1 : id === 'on2' ? state.on2
+              : id === 'rev2' ? state.rev2
+              : id === 'cbSingle' ? ui.single : id === 'cbBand' ? ui.band : ui.helm;
+    $(id).checked = cur;
+    $(id).addEventListener('change', e => { apply(!!e.target.checked); syncAll(); });
+  }
+}
+
+/* Feld in mT, mit so vielen Stellen, dass kleine Felder nicht zu 0,0 werden. */
+function mT(b){
+  const v = b*1000;
+  return fmt(v, Math.abs(v) >= 10 ? 1 : Math.abs(v) >= 1 ? 2 : 3) + ' mT';
+}
+
+function syncAll(){
+  $('vd').textContent     = fmt(state.d*100, 0) + ' cm';
+  $('va').textContent     = fmt(state.a*100, 0) + ' cm';
+  $('vlen').textContent   = fmt(state.L*100, 1) + ' cm';
+  $('vcur').textContent   = fmt(state.I, 2) + ' A';
+  $('vturns').textContent = String(state.N);
+  $('outR').textContent   = fmt(state.d*50, 1) + ' cm';
+
+  const mid = fieldAt(0).sum;
+  $('outB').textContent = mT(mid);
+  const hw = homogeneous();
+  $('outHom').textContent = hw === null ? '–' : '± ' + fmt(hw*100, 1) + ' cm';
+
+  const f = fieldAt(probe.x);
+  $('outB1').textContent = mT(f.b1);
+  $('outB2').textContent = mT(f.b2);
+  $('outBS').textContent = mT(f.sum);
+  $('outX').textContent  = 'x = ' + fmt(probe.x*100, 1) + ' cm';
+
+  draw();
+}
+
+/* -------------------------------- Lauf ------------------------------- */
+function resize(){
+  const r = cv.parentElement.getBoundingClientRect();
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  W = Math.max(360, Math.floor(r.width));
+  H = Math.max(320, Math.floor(r.height));
+  cv.width  = Math.floor(W*DPR);
+  cv.height = Math.floor(H*DPR);
+  cv.style.width  = W + 'px';
+  cv.style.height = H + 'px';
+  // Die logische Hoehe steht in data-h, nie im height-Attribut: das
+  // Zurueckleden von cv.height wuerde sie bei jedem Durchlauf mit dem
+  // Geraetepixelverhaeltnis multiplizieren.
+  cv.dataset.h = String(H);
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  draw();
+}
+window.addEventListener('resize', resize);
+
+initControls();
+resize();
+syncAll();
+</script>
+</body>
+</html>
