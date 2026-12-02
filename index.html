@@ -130,6 +130,7 @@
     <nav>
       <a href="#efeld">Elektrisches Feld</a>
       <a href="#elektronen">Elektronen im Feld</a>
+      <a href="#magnetfeld">Magnetfeld</a>
       <a href="#kern">Radioaktivität</a>
       <a href="#energie">Energieversorgung</a>
       <a href="#mechanik">Mechanik</a>
@@ -650,6 +651,69 @@
   </section>
 
 
+  <!-- ================================================= Magnetfeld -->
+  <section id="magnetfeld">
+    <h2>Magnetfeld</h2>
+    <p class="shead">Wie sich die Felder mehrerer Spulen überlagern.</p>
+    <div class="grid">
+
+      <a class="card" href="helmholtz.html">
+        <svg viewBox="0 0 320 180" role="img" aria-label="Zwei Spulen im Schnitt, darüber das Diagramm ihrer Einzelfelder und der flachen Summe">
+          <title>Helmholtz-Spulenpaar</title>
+          <rect x="10" y="26" width="300" height="128" rx="14"
+                fill="#7896d2" fill-opacity=".04" stroke="#8caad7" stroke-opacity=".22"/>
+
+          <!-- Diagramm: zwei Einzelfelder und ihre flache Summe -->
+          <path d="M26 100 H296" stroke="#e6ecf7" stroke-opacity=".14"/>
+          <!-- Bereich, in dem die Summe flach ist -->
+          <rect x="134" y="44" width="52" height="56" fill="#7dffc4" fill-opacity=".10"
+                stroke="#7dffc4" stroke-opacity=".28" stroke-dasharray="3 3"/>
+          <path d="M28 99 C 86 97, 114 78, 138 77 C 162 78, 196 96, 292 99"
+                stroke="#4da3ff" stroke-opacity=".8" stroke-width="1.5"
+                stroke-dasharray="5 4" fill="none"/>
+          <path d="M28 99 C 124 96, 158 78, 182 77 C 206 78, 234 97, 292 99"
+                stroke="#ff8a5c" stroke-opacity=".8" stroke-width="1.5"
+                stroke-dasharray="5 4" fill="none"/>
+          <path d="M28 98 C 84 96, 112 55, 138 54 L182 54 C 208 55, 236 96, 292 98"
+                stroke="#ffc857" stroke-width="2.8" fill="none"
+                stroke-linecap="round" stroke-linejoin="round"/>
+
+          <!-- Spulen im Längsschnitt, Achse mit Feldpfeilen -->
+          <path d="M32 130 H288" stroke="#e6ecf7" stroke-opacity=".10" stroke-dasharray="5 4"/>
+          <g stroke="#ffc857" stroke-opacity=".45" fill="#ffc857" fill-opacity=".45" stroke-width="1.3">
+            <path d="M46 130 h10"/>  <path d="M84 130 h12"/>  <path d="M118 130 h14"/>
+            <path d="M152 130 h14"/> <path d="M196 130 h12"/> <path d="M234 130 h10"/>
+            <path d="M56 130 l-4 -2.6 v5.2 z" stroke="none"/>
+            <path d="M96 130 l-4 -2.6 v5.2 z" stroke="none"/>
+            <path d="M132 130 l-4 -2.6 v5.2 z" stroke="none"/>
+            <path d="M166 130 l-4 -2.6 v5.2 z" stroke="none"/>
+            <path d="M208 130 l-4 -2.6 v5.2 z" stroke="none"/>
+            <path d="M244 130 l-4 -2.6 v5.2 z" stroke="none"/>
+          </g>
+          <!-- Spule 1 -->
+          <path d="M138 116 V144" stroke="#4da3ff" stroke-opacity=".45" stroke-dasharray="3 4"/>
+          <rect x="132" y="108" width="12" height="8" rx="1.5" fill="#4da3ff" fill-opacity=".35" stroke="#4da3ff" stroke-opacity=".9"/>
+          <rect x="132" y="144" width="12" height="8" rx="1.5" fill="#4da3ff" fill-opacity=".35" stroke="#4da3ff" stroke-opacity=".9"/>
+          <!-- Spule 2 -->
+          <path d="M182 116 V144" stroke="#ff8a5c" stroke-opacity=".45" stroke-dasharray="3 4"/>
+          <rect x="176" y="108" width="12" height="8" rx="1.5" fill="#ff8a5c" fill-opacity=".35" stroke="#ff8a5c" stroke-opacity=".9"/>
+          <rect x="176" y="144" width="12" height="8" rx="1.5" fill="#ff8a5c" fill-opacity=".35" stroke="#ff8a5c" stroke-opacity=".9"/>
+        </svg>
+        <div class="body">
+          <h3>Helmholtz-Spulenpaar</h3>
+          <p>Zwei kurze Spulen auf einer Achse, darüber das Diagramm ihrer beiden
+             Einzelfelder und der Summe. Durchmesser, Abstand, Länge, Strom und
+             Windungszahl sind einstellbar, jede Spule lässt sich abschalten oder
+             umpolen — und ein Messpunkt liest die Überlagerung als Zahlen ab.</p>
+          <div class="tags"><span class="tag">Magnetfeld</span><span class="tag">Überlagerung</span><span class="tag">Spulen</span></div>
+          <div class="go"><span>Öffnen</span><span>→</span></div>
+        </div>
+      </a>
+
+    </div>
+  </section>
+
+
   <!-- ============================================== Radioaktivität -->
   <section id="kern">
     <h2>Radioaktivität</h2>
@@ -708,7 +772,7 @@
              Tabelle übernehmen. Fünf Präparate (α, β, γ), fünf Absorbermaterialien und
              ein zuschaltbares Diagramm mit Ausgleichskurven führen auf Z ~ 1/r² und
              Z = Z₀·e<sup>−μd</sup>.</p>
-          <div class="tags"><span class="tag">Radioaktivität</span><span class="tag">Zählrohr</span><span class="tag">Messreihe</span></div>
+          <div class="tags"><span class="tag">Radioaktivität</span><span class="tag">Zählrohr</span><span class="tag">Messreihe</span></div>>>>>>>> helmholtz
           <div class="go"><span>Öffnen</span><span>→</span></div>
         </div>
       </a>
