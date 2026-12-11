@@ -1,0 +1,1035 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Fadenstrahlrohr</title>
+<style>
+  :root{
+    --bg:#0b0f18; --panel:#131a27; --panel2:#1a2233; --line:#26314a;
+    --text:#e6ecf7; --muted:#8b98b3;
+    --beam:#7dffc4; --coil:#4da3ff; --feld:#ffc857; --ghost:#9aa7c4;
+  }
+  *{box-sizing:border-box;}
+  html,body{height:100%;margin:0;}
+  body{
+    background:var(--bg);color:var(--text);
+    font-family:"Segoe UI",system-ui,-apple-system,Roboto,sans-serif;
+    display:flex;overflow:hidden;
+  }
+
+  #sidebar{
+    width:350px;min-width:350px;height:100%;
+    background:var(--panel);border-right:1px solid var(--line);
+    overflow-y:auto;padding:16px 16px 40px;
+  }
+  #sidebar::-webkit-scrollbar{width:9px;}
+  #sidebar::-webkit-scrollbar-thumb{background:#2a3550;border-radius:5px;}
+
+  h1{font-size:17px;margin:0 0 2px;}
+  .sub{font-size:12px;color:var(--muted);margin-bottom:16px;}
+
+  .group{
+    background:var(--panel2);border:1px solid var(--line);
+    border-radius:10px;padding:12px;margin-bottom:12px;
+  }
+  .group > h2{
+    font-size:11px;text-transform:uppercase;letter-spacing:1.1px;
+    color:var(--muted);margin:0 0 10px;font-weight:600;
+  }
+
+  .row{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:4px;}
+  .row label{font-size:12.5px;color:#c3cde0;}
+  .val{font-size:12.5px;color:var(--feld);font-variant-numeric:tabular-nums;}
+  .hint{font-size:11px;color:var(--muted);margin:-8px 0 12px;}
+
+  input[type=range]{
+    -webkit-appearance:none;appearance:none;width:100%;height:4px;
+    background:#2c3752;border-radius:3px;outline:none;margin:5px 0 12px;
+  }
+  input[type=range]::-webkit-slider-thumb{
+    -webkit-appearance:none;width:15px;height:15px;border-radius:50%;
+    background:var(--feld);cursor:pointer;border:2px solid #1a2233;
+  }
+  input[type=range]::-moz-range-thumb{
+    width:13px;height:13px;border-radius:50%;background:var(--feld);
+    cursor:pointer;border:2px solid #1a2233;
+  }
+
+  .check{display:flex;align-items:center;gap:8px;margin-bottom:8px;font-size:12.5px;color:#c3cde0;cursor:pointer;}
+  .check:last-child{margin-bottom:0;}
+  .check input{accent-color:var(--feld);width:14px;height:14px;cursor:pointer;}
+
+  .state{display:grid;grid-template-columns:auto 1fr;gap:6px 10px;font-size:12.5px;align-items:baseline;}
+  .state .k{color:var(--muted);}
+  .state .v{color:var(--text);font-variant-numeric:tabular-nums;text-align:right;
+            white-space:nowrap;}
+
+  button{
+    background:#22304b;color:#d7e1f2;border:1px solid #33425f;
+    border-radius:7px;padding:6px 10px;font-size:12px;cursor:pointer;
+    font-family:inherit;
+  }
+  button:hover:not(:disabled){background:#2b3b5c;}
+  button:disabled{opacity:.45;cursor:default;}
+  .btnrow{display:flex;gap:6px;flex-wrap:wrap;}
+
+  .tab{font-size:11.5px;font-variant-numeric:tabular-nums;}
+  .tab table{width:100%;border-collapse:collapse;}
+  .tab th{color:var(--muted);font-weight:600;text-align:right;padding:2px 3px;
+          border-bottom:1px solid var(--line);}
+  .tab th:first-child{text-align:left;}
+  .tab td{text-align:right;padding:2px 3px;color:#d7e1f2;}
+  .tab td:first-child{text-align:left;color:var(--muted);}
+  .tab td.x{text-align:center;color:#7d8aa5;cursor:pointer;width:14px;}
+  .tab td.x:hover{color:#ff8a5c;}
+  .tab .leer{color:var(--muted);font-style:italic;}
+
+  .legend{font-size:11.5px;color:var(--muted);line-height:1.7;}
+  .legend b{color:#c3cde0;font-weight:600;}
+  .note{
+    background:#22283a;border-left:3px solid #4d7fd0;
+    padding:7px 9px;border-radius:0 6px 6px 0;margin-top:9px;
+    font-size:11.5px;line-height:1.6;color:#a9b6cf;
+  }
+  .warn{
+    background:#3a2a20;border-left:3px solid #ff8a5c;
+    padding:7px 9px;border-radius:0 6px 6px 0;margin-top:9px;
+    font-size:11.5px;line-height:1.6;color:#ffd0ba;
+  }
+
+  #stage{flex:1;position:relative;height:100%;min-width:0;}
+  /* Nur die Szene liegt absolut im Stage.  Eine Regel fuer ALLE
+     canvas-Elemente traefe auch das Auswertungsdiagramm im Bedienfeld,
+     und das legte sich dann ueber die Regler. */
+  #cv{display:block;position:absolute;inset:0;touch-action:none;}
+  #plot{display:block;}
+
+  @media (max-width:900px){
+    body{flex-direction:column;overflow:auto;}
+    #sidebar{width:100%;min-width:0;height:auto;max-height:46vh;border-right:none;border-bottom:1px solid var(--line);}
+    #stage{height:54vh;flex:none;}
+  }
+</style>
+</head>
+<body>
+
+<div id="sidebar">
+  <h1>Fadenstrahlrohr</h1>
+  <div class="sub">Elektronen auf der Kreisbahn im Magnetfeld</div>
+
+  <div class="group">
+    <h2>Ablesen</h2>
+    <div class="state">
+      <span class="k">Magnetische Flussdichte B</span><span class="v" id="outB">–</span>
+      <span class="k">Geschwindigkeit v</span><span class="v" id="outV">–</span>
+      <span class="k">abgelesener Radius r</span><span class="v" id="outR">–</span>
+      <span class="k">Umlaufdauer T</span><span class="v" id="outT">–</span>
+      <span class="k">Ganghöhe h</span><span class="v" id="outH">–</span>
+    </div>
+    <div id="warnBox"></div>
+  </div>
+
+  <div class="group">
+    <h2>Elektronenstrahl</h2>
+    <div class="row"><label>Beschleunigungsspannung U</label><span class="val" id="vu"></span></div>
+    <input type="range" id="u" min="50" max="400" step="5" value="200">
+
+    <div class="row"><label>Eintrittswinkel α</label><span class="val" id="valpha"></span></div>
+    <input type="range" id="alpha" min="0" max="90" step="1" value="90">
+    <div class="hint">90° = senkrecht zum Feld, 0° = längs des Feldes</div>
+  </div>
+
+  <div class="group">
+    <h2>Spulenpaar</h2>
+    <div class="row"><label>Spulenstrom I</label><span class="val" id="vi"></span></div>
+    <input type="range" id="i" min="0.3" max="3" step="0.05" value="1.5">
+    <div class="hint">Radius 15,0 cm &middot; 130 Windungen je Spule &middot; Abstand = Radius</div>
+    <label class="check"><input type="checkbox" id="rev"> Stromrichtung umkehren</label>
+  </div>
+
+  <div class="group">
+    <h2>Darstellung</h2>
+    <div class="row"><label>Zeitlupe</label><span class="val" id="vslow"></span></div>
+    <input type="range" id="slow" min="6.5" max="9.5" step="0.1" value="8">
+    <div class="hint" id="outSlow">–</div>
+
+    <div class="btnrow" style="margin-bottom:8px;">
+      <button id="btnLaengs">Blick längs B</button>
+      <button id="btnQuer">Blick quer zu B</button>
+    </div>
+    <div class="btnrow" style="margin-bottom:8px;">
+      <button id="btnMess">e/m-Messung</button>
+      <button id="btnSchraube">Schraubenlinie</button>
+    </div>
+    <div class="btnrow" style="margin-bottom:8px;">
+      <button id="btnHold">Vergleichsbahn festhalten</button>
+      <button id="btnClearGhost">löschen</button>
+    </div>
+    <label class="check"><input type="checkbox" id="ideal"> ideale Messwerte (ohne Ablesefehler)</label>
+  </div>
+
+  <div class="group">
+    <h2>Messreihe</h2>
+    <div class="btnrow" style="margin-bottom:8px;">
+      <button id="btnMessen">Messwert speichern</button>
+      <button id="btnLeeren">Tabelle leeren</button>
+    </div>
+    <div class="hint" id="messHint">–</div>
+    <div id="tabelle" class="tab"></div>
+    <div class="state" style="margin-top:8px;">
+      <span class="k">e/m aus dem Mittelwert</span><span class="v" id="outEm">–</span>
+      <span class="k">e/m aus der Steigung</span><span class="v" id="outEmFit">–</span>
+      <span class="k">Literaturwert</span><span class="v">1,759·10¹¹ C/kg</span>
+    </div>
+    <canvas id="plot" style="width:100%;height:190px;margin-top:10px;
+            border:1px solid var(--line);border-radius:7px;"></canvas>
+    <div class="btnrow" style="margin-top:8px;">
+      <button id="btnKopieren">Kopieren</button>
+      <button id="btnCsv">Als CSV</button>
+    </div>
+  </div>
+
+  <div class="group">
+    <h2>Worum es geht</h2>
+    <div class="legend">
+      Das Magnetfeld lenkt jedes Elektron senkrecht zu seiner Bewegung ab. Daraus wird
+      eine <b>Kreisbahn</b> — und weil nur der Teil der Geschwindigkeit quer zum Feld
+      abgelenkt wird, aus schräg eintretenden Elektronen eine <b>Schraubenlinie</b>.<br><br>
+
+      Der Maßstab im Kolben misst den <b>Durchmesser</b> des Leuchtkreises — der
+      angezeigte Radius ist seine Hälfte, auf den Millimeter genau abgelesen. Er weicht
+      deshalb etwas vom gezeichneten Kreis ab; genau das ist die Ablesegenauigkeit, die
+      sich am Ende im Ergebnis für e/m wiederfindet.<br><br>
+
+      Achte auf die <b>Umlaufdauer T</b>: sie hängt nicht von der Beschleunigungsspannung
+      ab. Halte mit „Vergleichsbahn festhalten" eine Bahn fest und ändere dann die
+      Spannung — die Kreise werden verschieden groß, die beiden Elektronen bleiben im
+      Takt. Änderst du dagegen den Strom, laufen sie auseinander.
+    </div>
+    <div class="note"><b>Gerechnet wird</b> klassisch. Bei 400 V ist die Geschwindigkeit
+      4,0 % der Lichtgeschwindigkeit, die relativistische Korrektur also 0,08 % — weit
+      unter dem Ablesefehler des Versuchs.</div>
+  </div>
+</div>
+
+<div id="stage"><canvas id="cv"></canvas></div>
+
+<script>
+/* =====================================================================
+   FADENSTRAHLROHR
+
+   Elektronen werden mit der Spannung U beschleunigt und treten in das
+   homogene Feld eines Helmholtz-Spulenpaars ein.  Senkrecht zum Feld
+   laufen sie auf einem Kreis, schraeg dazu auf einer Schraubenlinie.
+
+   Geometrie (alles in Metern, Ursprung in der Mitte des Glaskolbens):
+
+       B            laengs +z
+       Blende       bei (0; Y_BLENDE; 0), unten auf dem Haltestab
+       Eintritt     in Richtung (sin alpha; 0; cos alpha)
+
+   Der Strahl tritt also TANGENTIAL aus, quer durch den Kolben.  Das ist
+   am echten Rohr auch so, und es ist die einzige Anordnung, die
+   funktioniert: feuerte die Blende radial nach innen, laege der
+   Kreismittelpunkt seitlich neben ihr und der Kreis beulte nach aussen.
+   Der weiteste Bahnpunkt waere dann r + sqrt(r^2 + 0,07^2), also schon
+   bei r = 1 cm ganze 8,07 cm - bei 8 cm Kolbenradius.  Ab r = 0,94 cm
+   liefe der Strahl aus dem Kolben, und der kleinste ueberhaupt
+   einstellbare Radius ist 1,02 cm: es gaebe also keine einzige
+   Reglerstellung mit geschlossenem Kreis.
+
+   Tangential liegt der Kreismittelpunkt bei (0; Y_BLENDE + r; 0), und
+   der Kreis passt, solange r <= (R_KOLBEN + |Y_BLENDE|)/2 = 7,5 cm ist.
+
+   Einheiten im Rechenteil durchgehend SI; erst die Anzeige rechnet in
+   cm, mT und ns um.
+   ===================================================================== */
+
+const E_M   = 1.75882001076e11;   // spezifische Ladung e/m in C/kg
+const MU0   = 4e-7*Math.PI;
+const C_LIGHT = 299792458;
+
+/* Geraetedaten, fest wie am Schulgeraet */
+const R_SPULE  = 0.15;            // Spulenradius, zugleich Spulenabstand
+const N_SPULE  = 130;             // Windungen je Spule
+const R_KOLBEN = 0.08;            // Innenradius der Glaskugel
+const Y_BLENDE = -0.07;           // Hoehe der Blende ueber dem Kolbenboden
+
+/* Feld in der Mitte des Helmholtz-Paars, je Ampere.
+   B = (4/5)^(3/2) * mu0 * N * I / R  -  dieselbe Formel wie helmholtz.html */
+const B_PRO_A = Math.pow(0.8, 1.5)*MU0*N_SPULE/R_SPULE;   // 7,792861e-4 T/A
+
+const state = {
+  U: 200,         // Beschleunigungsspannung in V
+  I: 1.5,         // Spulenstrom in A
+  alpha: 90,      // Winkel zwischen Strahl und B, in Grad
+  slowExp: 8,     // Zeitlupe: eine Sekunde am Schirm sind 10^-slowExp Sekunden
+  rev: false,     // Stromrichtung umgekehrt
+  ideal: false    // ideale Messwerte statt abgelesener
+};
+
+const rad = g => g*Math.PI/180;
+
+/* Flussdichte in Tesla, vorzeichenbehaftet: das Vorzeichen traegt die
+   Umlaufrichtung. */
+function bField(){
+  return B_PRO_A*state.I*(state.rev ? -1 : 1);
+}
+
+/* Geschwindigkeit nach dem Durchlaufen von U, klassisch gerechnet.
+   Bei 400 V ist v/c = 0,040 und damit gamma - 1 = 0,08 % - weit unter
+   dem Ablesefehler des Versuchs. */
+function speed(){
+  return Math.sqrt(2*E_M*state.U);
+}
+
+/* Kreisfrequenz mit Vorzeichen: dv/dt = (q/m) v x B fuehrt auf
+   dvx/dt = -k*vy, dvy/dt = +k*vx mit k = (e/m)*B_z. */
+function omega(){
+  return E_M*bField();
+}
+
+function radius(){
+  const k = omega();
+  if(k === 0) return 0;
+  return Math.abs(speed()*Math.sin(rad(state.alpha))/k);
+}
+
+function period(){
+  const k = Math.abs(omega());
+  return k === 0 ? Infinity : 2*Math.PI/k;
+}
+
+function pitch(){
+  return speed()*Math.cos(rad(state.alpha))*period();
+}
+
+/* Bahnpunkt zur Zeit t, in Metern. */
+function pointAt(t){
+  const k = omega(), v = speed(), a = rad(state.alpha);
+  const vp = v*Math.sin(a), vz = v*Math.cos(a);
+  if(k === 0) return { x: vp*t, y: Y_BLENDE, z: vz*t };
+  return {
+    x: (vp/k)*Math.sin(k*t),
+    y: Y_BLENDE + (vp/k)*(1 - Math.cos(k*t)),
+    z: vz*t
+  };
+}
+
+const dist = p => Math.sqrt(p.x*p.x + p.y*p.y + p.z*p.z);
+
+/* Zeitpunkt, zu dem die Bahn zum ersten Mal die Glaswand trifft, oder
+   null, wenn sie ganz im Kolben bleibt.  Ganz drin bleiben kann nur ein
+   geschlossener Kreis - sobald die Bahn in z wandert, verlaesst sie den
+   Kolben irgendwann. */
+function exitTime(){
+  const T = period(), v = speed(), vz = Math.abs(v*Math.cos(rad(state.alpha)));
+  // Math.cos(rad(90)) ist 6,1e-17, nicht null.  Ohne Schwelle gaelte der
+  // geschlossene Kreis als Schraube mit winziger Ganghoehe, und die Suche
+  // liefe ueber Milliarden von Umlaeufen.  Unterhalb eines Nanometers je
+  // Umlauf ist die Bahn geschlossen.
+  const closed = Math.abs(pitch()) < 1e-9;
+  // Spaetestens wenn |z| den Kolbenradius uebersteigt, ist der Punkt draussen.
+  const tMax = closed ? T : Math.min(50*T, R_KOLBEN/vz + T);
+  const step = T/180;
+  let tPrev = 0;
+  for(let t = step; t <= tMax; t += step){
+    if(dist(pointAt(t)) > R_KOLBEN){
+      // auf 1e-4 der Umlaufdauer einschachteln
+      let lo = tPrev, hi = t;
+      for(let i = 0; i < 40 && hi - lo > 1e-4*T; i++){
+        const m = (lo + hi)/2;
+        if(dist(pointAt(m)) > R_KOLBEN) hi = m; else lo = m;
+      }
+      return hi;
+    }
+    tPrev = t;
+  }
+  // Innerhalb der gezeichneten Bahn kein Wandtreffer.  Bei sehr kleiner
+  // Ganghoehe heisst das: der Strahl laeuft so viele Umlaeufe im Kolben,
+  // dass die Seite ihn ohnehin nur abgeschnitten zeigt.
+  return null;
+}
+
+/* ===================== Buehne, Kamera, Projektion ==================== */
+/* Orthogonale Projektion, kein Perspektivterm: ein abgelesener Radius
+   soll massstaeblich bleiben, egal wo im Bild der Kreis liegt. */
+
+const cv  = document.getElementById('cv');
+const ctx = cv.getContext('2d');
+const $   = id => document.getElementById(id);
+
+const SCENE_R = 0.105;         // halbe dargestellte Szene in m: Kolben plus Luft
+const MARG    = 10;
+
+let W = 0, H = 0, DPR = 1, PPM = 1, OX = 0, OY = 0;
+
+/* Azimut und Elevation in Grad.  Die Elevation ist begrenzt: am Pol
+   faellt die Basis in sich zusammen, weil dann die Blickrichtung mit der
+   Welt-Hochachse zusammenfaellt. */
+const cam = { az: 22, el: 16 };
+const EL_MAX = 85;
+
+let bR = [1,0,0], bU = [0,1,0], bF = [0,0,1];
+
+function camBasis(){
+  cam.el = Math.max(-EL_MAX, Math.min(EL_MAX, cam.el));
+  const a = rad(cam.az), e = rad(cam.el);
+  // Blickrichtung aus der Szene heraus zum Betrachter
+  bF = [Math.cos(e)*Math.sin(a), Math.sin(e), Math.cos(e)*Math.cos(a)];
+  const n = Math.hypot(bF[2], bF[0]) || 1;
+  bR = [bF[2]/n, 0, -bF[0]/n];
+  bU = [bF[1]*bR[2] - bF[2]*bR[1],
+        bF[2]*bR[0] - bF[0]*bR[2],
+        bF[0]*bR[1] - bF[1]*bR[0]];
+}
+
+/* Bildschirmkoordinaten in CSS-Pixeln, dazu die Tiefe: groesser = naeher. */
+function project(p){
+  const d = [p.x, p.y, p.z];
+  return {
+    sx: OX + PPM*(d[0]*bR[0] + d[1]*bR[1] + d[2]*bR[2]),
+    sy: OY - PPM*(d[0]*bU[0] + d[1]*bU[1] + d[2]*bU[2]),
+    dep:       d[0]*bF[0] + d[1]*bF[1] + d[2]*bF[2]
+  };
+}
+
+function setView(name){
+  if(name === 'laengs'){ cam.az = 0;  cam.el = 0; }
+  else                 { cam.az = 90; cam.el = 0; }
+}
+
+/* --------------------------- Formatierung --------------------------- */
+function fmt(v, n){ return (isFinite(v) ? v.toFixed(n) : '–').replace('.', ','); }
+
+/* ----------------------------- Zeichnen ----------------------------- */
+/* Keine Verdeckung, nur Tiefe als Helligkeit - fuer ein Drahtgitter
+   reicht das und es bleibt zurueckhaltend. */
+function fade(dep, base){
+  const t = (dep/SCENE_R + 1)/2;          // 0 hinten, 1 vorn
+  return base*(0.25 + 0.75*Math.max(0, Math.min(1, t)));
+}
+
+function strokePath(pts, rgba, width, close){
+  if(pts.length < 2) return;
+  ctx.lineWidth = width;
+  for(let i = 1; i < pts.length; i++){
+    const a = project(pts[i-1]), b = project(pts[i]);
+    ctx.strokeStyle = rgba(fade((a.dep + b.dep)/2, 1));
+    ctx.beginPath(); ctx.moveTo(a.sx, a.sy); ctx.lineTo(b.sx, b.sy); ctx.stroke();
+  }
+  if(close) strokePath([pts[pts.length-1], pts[0]], rgba, width, false);
+}
+
+/* Kreis im Raum: Mittelpunkt c, aufgespannt von u und v, Radius r. */
+function ring(c, u, v, r, n){
+  const pts = [];
+  for(let i = 0; i <= n; i++){
+    const t = 2*Math.PI*i/n;
+    pts.push({ x: c.x + r*(u[0]*Math.cos(t) + v[0]*Math.sin(t)),
+               y: c.y + r*(u[1]*Math.cos(t) + v[1]*Math.sin(t)),
+               z: c.z + r*(u[2]*Math.cos(t) + v[2]*Math.sin(t)) });
+  }
+  return pts;
+}
+
+const O = { x:0, y:0, z:0 };
+const EX = [1,0,0], EY = [0,1,0], EZ = [0,0,1];
+
+/* Die vier Feldpfeile als Strecken im Raum, Richtung nach der
+   Stromrichtung.  Eigene Funktion, damit sich pruefen laesst, dass sie
+   dem Schalter wirklich folgen. */
+function fieldArrows(){
+  const s = state.rev ? -1 : 1;
+  const out = [];
+  for(const [px, py] of [[-0.055,0.055], [0.055,0.055], [-0.055,-0.055], [0.055,-0.055]])
+    out.push({ a: { x:px, y:py, z:-0.075*s }, b: { x:px, y:py, z: 0.075*s } });
+  return out;
+}
+function fieldLabelZ(){ return state.rev ? -0.085 : 0.085; }
+
+function drawDevice(){
+  // Glaskolben als Drahtgitter: Breitenkreise um die y-Achse, dazu
+  // Laengenkreise durch die Pole.
+  const glas = a => 'rgba(150,180,220,' + (0.22*a).toFixed(3) + ')';
+  for(const phi of [-60, -30, 0, 30, 60]){
+    const y = R_KOLBEN*Math.sin(rad(phi)), rr = R_KOLBEN*Math.cos(rad(phi));
+    strokePath(ring({x:0,y:y,z:0}, EX, EZ, rr, 48), glas, 1, false);
+  }
+  for(const lam of [0, 45, 90, 135]){
+    const u = [Math.cos(rad(lam)), 0, Math.sin(rad(lam))];
+    strokePath(ring(O, u, EY, R_KOLBEN, 48), glas, 1, false);
+  }
+
+  // Spulenpaar: zwei Kreise senkrecht zu B, im Abstand ihres Radius.
+  // Sie liegen weit ausserhalb des Kolbens und laufen aus dem Bild.
+  const draht = a => 'rgba(77,163,255,' + (0.75*a).toFixed(3) + ')';
+  for(const s of [-1, 1]){
+    strokePath(ring({x:0,y:0,z:s*R_SPULE/2}, EX, EY, R_SPULE, 72), draht, 2.2, false);
+  }
+
+  // Feldrichtung: Pfeile laengs z.  Sie MUESSEN der Stromrichtung folgen,
+  // sonst behauptet das Bild die eine Feldrichtung, waehrend die Rechnung
+  // die andere benutzt - und genau an diesem Bild liest man die Richtung
+  // der Lorentzkraft ab.
+  const pfeil = a => 'rgba(255,200,87,' + (0.30*a).toFixed(3) + ')';
+  for(const seg of fieldArrows()){
+    const a = seg.a, b = seg.b, px = a.x, py = a.y;
+    strokePath([a, b], pfeil, 1.3, false);
+    const pb = project(b), pm = project({ x:px, y:py, z:b.z*0.73 });
+    const dx = pb.sx - pm.sx, dy = pb.sy - pm.sy, L = Math.hypot(dx, dy) || 1;
+    ctx.fillStyle = pfeil(fade(pb.dep, 1));
+    ctx.beginPath();
+    ctx.moveTo(pb.sx, pb.sy);
+    ctx.lineTo(pb.sx - 7*dx/L + 3.5*dy/L, pb.sy - 7*dy/L - 3.5*dx/L);
+    ctx.lineTo(pb.sx - 7*dx/L - 3.5*dy/L, pb.sy - 7*dy/L + 3.5*dx/L);
+    ctx.closePath(); ctx.fill();
+  }
+  const pB = project({ x:0.055, y:0.055, z: fieldLabelZ() });
+  ctx.fillStyle = 'rgba(255,200,87,0.75)';
+  ctx.font = '12px "Segoe UI",system-ui,sans-serif';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+  ctx.fillText('B', pB.sx, pB.sy);
+
+  drawScale();
+  drawGun();
+}
+
+/* Zentimetermassstab senkrecht ueber der Blende - daran liest man am
+   echten Rohr den Durchmesser des Leuchtkreises ab. */
+function drawScale(){
+  const mass = a => 'rgba(195,205,224,' + (0.55*a).toFixed(3) + ')';
+  strokePath([{x:0,y:Y_BLENDE,z:0}, {x:0,y:R_KOLBEN,z:0}], mass, 1, false);
+  ctx.font = '10.5px "Segoe UI",system-ui,sans-serif';
+  ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+  for(let cm = 0; cm <= 15; cm++){
+    const y = Y_BLENDE + cm/100;
+    if(y > R_KOLBEN + 1e-9) break;
+    const lang = cm % 5 === 0;
+    const p = project({ x:0, y:y, z:0 });
+    const q = project({ x: lang ? 0.009 : 0.005, y:y, z:0 });
+    ctx.strokeStyle = mass(fade(p.dep, 1));
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(p.sx, p.sy); ctx.lineTo(q.sx, q.sy); ctx.stroke();
+    if(lang){
+      ctx.fillStyle = 'rgba(195,205,224,0.6)';
+      ctx.fillText(fmt(cm, 0) + ' cm', q.sx + 4, q.sy);
+    }
+  }
+}
+
+/* Strahlsystem: ein kurzer Kasten an der Blende, in Strahlrichtung. */
+function drawGun(){
+  const a = rad(state.alpha);
+  const d = [Math.sin(a), 0, Math.cos(a)];
+  const p0 = { x: 0, y: Y_BLENDE, z: 0 };
+  const hinten = { x: p0.x - 0.03*d[0], y: p0.y, z: p0.z - 0.03*d[2] };
+  const g = al => 'rgba(160,172,196,' + (0.9*al).toFixed(3) + ')';
+  strokePath([hinten, p0], g, 5, false);
+  const p = project(p0);
+  ctx.fillStyle = 'rgba(125,255,196,0.9)';
+  ctx.beginPath(); ctx.arc(p.sx, p.sy, 2.6, 0, 6.2832); ctx.fill();
+}
+
+/* ================== Bahn, Elektron, Vergleichsbahn ================== */
+/* Der Zustand wird beim Rechnen der Vergleichsbahn kurz ausgetauscht:
+   so gilt jede Formel oben unveraendert fuer beide Bahnen. */
+
+const PRO_UMLAUF = 72;         // Bahnpunkte je Umlauf
+const MAX_PUNKTE = 3600;
+
+function snapshot(){
+  return { U: state.U, I: state.I, alpha: state.alpha, rev: state.rev };
+}
+function withState(s, fn){
+  const alt = snapshot();
+  Object.assign(state, s);
+  try { return fn(); } finally { Object.assign(state, alt); }
+}
+
+/* Dauer und Punkte haengen nur an diesen vier Werten.  Ohne
+   Zwischenspeicher rechnet ein Bild exitTime() viermal neu - einmal je
+   trajectory() und einmal je tNow(), und das fuer Bahn UND Vergleichsbahn.
+   Bei steilem Winkel sind das 2500 Bahnpunkte und ueber 5000 Striche je
+   Bild; dann ruckelt es. */
+const bahnKey = () => state.U + '|' + state.I + '|' + state.alpha + '|' + state.rev;
+const bahnCache = {};
+function bahnSlot(){
+  const k = bahnKey();
+  if(!bahnCache[k]){
+    // Mehr als Bahn und Vergleichsbahn braucht es nie gleichzeitig.
+    if(Object.keys(bahnCache).length > 6)
+      for(const q in bahnCache) delete bahnCache[q];
+    bahnCache[k] = {};
+  }
+  return bahnCache[k];
+}
+
+/* Dauer der gezeichneten Bahn: bis zur Glaswand, sonst ein Umlauf. */
+function beamDuration(){
+  const c = bahnSlot();
+  if(c.dur === undefined){
+    const te = exitTime();
+    c.dur = te === null ? period() : te;
+  }
+  return c.dur;
+}
+
+function trajectory(){
+  const c = bahnSlot();
+  if(!c.pts){
+    const dur = beamDuration(), T = period();
+    let n = Math.ceil(PRO_UMLAUF*dur/T);
+    n = Math.max(2, Math.min(MAX_PUNKTE, n));
+    const pts = [];
+    for(let i = 0; i <= n; i++) pts.push(pointAt(dur*i/n));
+    c.pts = pts;
+  }
+  return c.pts;
+}
+
+/* Vergleichsbahn: eine festgehaltene Kopie der Einstellungen.  Sie laeuft
+   mit DERSELBEN Bildschirmzeit weiter - daran sieht man, dass die
+   Umlaufdauer nicht an der Spannung haengt. */
+let ghost = null;
+function holdGhost(){ ghost = snapshot(); }
+function clearGhost(){ ghost = null; }
+
+const ghostPeriod = () => ghost ? withState(ghost, period) : null;
+const ghostRadius = () => ghost ? withState(ghost, radius) : null;
+
+/* Bildschirmzeit in Sekunden, von der Animationsschleife getrieben. */
+let clock = 0;
+
+/* Bahnzeit des laufenden Elektrons. */
+function tNow(){
+  const dur = beamDuration();
+  const t = clock/Math.pow(10, state.slowExp);
+  return dur > 0 ? t % dur : 0;
+}
+function ghostTime(){
+  if(!ghost) return null;
+  return withState(ghost, tNow);
+}
+
+function drawBeam(){
+  if(ghost){
+    withState(ghost, () => {
+      strokePath(trajectory(), a => 'rgba(154,167,196,' + (0.45*a).toFixed(3) + ')', 1.6, false);
+      drawElectron(pointAt(tNow()), 'rgba(200,210,230,', 3.2);
+    });
+  }
+  strokePath(trajectory(), a => 'rgba(125,255,196,' + (0.95*a).toFixed(3) + ')', 2.4, false);
+  drawElectron(pointAt(tNow()), 'rgba(170,255,215,', 4.2);
+}
+
+function drawElectron(p, rgb, r){
+  const s = project(p);
+  const a = fade(s.dep, 1);
+  ctx.fillStyle = rgb + (0.25*a).toFixed(3) + ')';
+  ctx.beginPath(); ctx.arc(s.sx, s.sy, r*2.4, 0, 6.2832); ctx.fill();
+  ctx.fillStyle = rgb + a.toFixed(3) + ')';
+  ctx.beginPath(); ctx.arc(s.sx, s.sy, r, 0, 6.2832); ctx.fill();
+}
+
+function draw(){
+  camBasis();
+  ctx.fillStyle = '#0b0f18';
+  ctx.fillRect(0, 0, W, H);
+  drawDevice();
+  drawBeam();
+}
+
+function resize(){
+  const r = cv.parentElement.getBoundingClientRect();
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  W = Math.max(320, Math.floor(r.width));
+  H = Math.max(300, Math.floor(r.height));
+  cv.width  = Math.floor(W*DPR);
+  cv.height = Math.floor(H*DPR);
+  cv.style.width  = W + 'px';
+  cv.style.height = H + 'px';
+  // Die logische Hoehe steht in data-h, nie im height-Attribut: das
+  // Zurueckleden von cv.height multiplizierte sie sonst bei jedem
+  // Durchlauf mit dem Geraetepixelverhaeltnis.
+  cv.dataset.h = String(H);
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  // Der Massstab folgt allein dem Kolben, keiner Reglerstellung.
+  PPM = (Math.min(W, H) - 2*MARG)/2/SCENE_R;
+  OX = W/2; OY = H/2;
+  draw();
+}
+window.addEventListener('resize', resize);
+
+/* --------------------- Drehen mit Maus und Finger -------------------- */
+let drag = null;
+cv.addEventListener('pointerdown', e => {
+  if(e.button !== undefined && e.button !== 0) return;
+  // Den Zeiger fassen, sonst endet das Drehen, sobald er die Leinwand
+  // verlaesst - und das Loslassen draussen kaeme nie an, das Ziehen
+  // bliebe haengen.  Das Fenster horcht zusaetzlich mit.
+  if(cv.setPointerCapture) cv.setPointerCapture(e.pointerId);
+  drag = { x: e.clientX, y: e.clientY };
+});
+cv.addEventListener('pointermove', e => {
+  if(!drag) return;
+  e.preventDefault();
+  cam.az -= (e.clientX - drag.x)*0.45;
+  cam.el += (e.clientY - drag.y)*0.45;
+  drag = { x: e.clientX, y: e.clientY };
+  draw();
+});
+const endDrag = () => { drag = null; };
+cv.addEventListener('pointerup', endDrag);
+cv.addEventListener('pointercancel', endDrag);
+window.addEventListener('pointerup', endDrag);
+window.addEventListener('pointercancel', endDrag);
+
+/* ===================== Bedienelemente und Anzeigen =================== */
+/* state und ui sind die Quelle der Wahrheit; initControls schreibt sie in
+   die Eingabefelder und haengt die Ereignisse an. */
+
+const SLIDERS = [['u', 'U'], ['i', 'I'], ['alpha', 'alpha'], ['slow', 'slowExp']];
+const SWITCHES = [['rev', v => state.rev = v], ['ideal', v => state.ideal = v]];
+const BUTTONS = [
+  ['btnLaengs',     () => setView('laengs')],
+  ['btnQuer',       () => setView('quer')],
+  ['btnMess',       () => applyPreset('messung')],
+  ['btnSchraube',   () => applyPreset('schraube')],
+  ['btnHold',       holdGhost],
+  ['btnClearGhost', clearGhost],
+  ['btnMessen',     () => addRow()],
+  ['btnLeeren',     () => clearRows()],
+  ['btnKopieren',   () => copyTable()],
+  ['btnCsv',        () => saveCsv()]
+];
+
+const PRESETS = {
+  // 200 V / 1,50 A / 90 Grad: die Einstellung, mit der e/m bestimmt wird.
+  messung:  { U: 200, I: 1.5, alpha: 90 },
+  // 100 V / 2,50 A / 80 Grad: 2,8 Umlaeufe im Kolben bei 1,7 cm Radius.
+  // Bei 60 Grad waere die Ganghoehe das 3,6-fache des Radius und es bliebe
+  // weniger als ein Umlauf stehen - h/r = 2*pi/tan(alpha).
+  schraube: { U: 100, I: 2.5, alpha: 80 }
+};
+
+function applyPreset(name){
+  Object.assign(state, PRESETS[name]);
+  if(typeof initControls === 'function') initControls(false);
+  syncAll();
+}
+
+function initControls(bind){
+  for(const [id, key] of SLIDERS){
+    const el = $(id);
+    el.value = String(Math.round(state[key]*1000)/1000);
+    if(bind !== false) el.addEventListener('input', e => {
+      state[key] = parseFloat(e.target.value);
+      syncAll();
+    });
+  }
+  if(bind === false) return;
+  for(const [id, apply] of SWITCHES){
+    $(id).checked = id === 'rev' ? state.rev : state.ideal;
+    $(id).addEventListener('change', e => { apply(!!e.target.checked); syncAll(); });
+  }
+  for(const [id, fn] of BUTTONS){
+    $(id).addEventListener('click', () => { fn(); $(id).blur(); syncAll(); });
+  }
+}
+
+/* Betraege unter einer halben Anzeigestelle werden zu echter Null, sonst
+   stuende dort ein "-0,00". */
+function fmt0(v, n){
+  const grenze = 0.5*Math.pow(10, -n);
+  return fmt(Math.abs(v) < grenze ? 0 : v, n);
+}
+
+/* Was mit dem Strahl nicht stimmt - oder was zu tun ist, damit die
+   Schraube ins Bild passt. */
+function beamWarning(){
+  if(state.alpha === 0)
+    return 'Längs des Feldes wirkt keine Kraft: der Strahl läuft geradeaus und '
+         + 'verlässt den Kolben.';
+  if(state.rev && exitTime() !== null)
+    return 'Der Strahl ist andersherum gekrümmt und läuft sofort gegen die Glaswand. '
+         + 'So herum gepolt sieht man am Gerät nichts.';
+  // Nur der GESCHLOSSENE Kreis kann "nicht in den Kolben passen".  Eine
+  // Schraube wandert laengs des Feldes und verlaesst ihn immer - das ist
+  // keine Fehleinstellung, sondern ihr Wesen.
+  if(state.alpha === 90 && exitTime() !== null)
+    return 'Der Kreis passt nicht in den Kolben, der Strahl trifft die Glaswand. '
+         + 'Mehr Spulenstrom oder weniger Spannung macht ihn kleiner.';
+  if(state.alpha < 90 && beamDuration()/period() < 1.2)
+    return 'Für eine deutliche Schraube: größerer Winkel oder mehr Spulenstrom. '
+         + 'Die Ganghöhe ist das 2π/tan(α)-fache des Radius.';
+  return '';
+}
+
+function syncAll(){
+  $('vu').textContent     = fmt(state.U, 0) + ' V';
+  $('vi').textContent     = fmt(state.I, 2) + ' A';
+  $('valpha').textContent = fmt(state.alpha, 0) + '°';
+  // Mantisse und Exponent getrennt: "10⁸·⁵" liest sich wie ein Produkt,
+  // der Mittelpunkt ist kein Dezimaltrenner.
+  const ex = Math.floor(state.slowExp + 1e-9);
+  const mant = Math.pow(10, state.slowExp - ex);
+  $('vslow').textContent  = '1 : ' + (Math.abs(mant - 1) < 0.05 ? '' : fmt(mant, 0) + '·')
+                          + '10' + hoch(ex);
+
+  const B = bField(), v = speed();
+  $('outB').textContent = fmt0(B*1000, 3) + ' mT';
+  $('outV').textContent = (v/1e6).toFixed(2).replace('.', ',') + '·10⁶ m/s = '
+                        + fmt(100*v/C_LIGHT, 1) + ' % c';
+  // Der Radius ist die EINZIGE Groesse, die man wirklich abliest.  Hier
+  // stand vorher der wahre Wert, waehrend die Tabelle den abgelesenen
+  // speicherte: zwei verschiedene Zahlen fuer dieselbe Sache, ohne ein
+  // Wort dazu.
+  $('outR').textContent = fmt0(readRadius()*100, 2) + ' cm';
+  $('outT').textContent = fmt0(period()*1e9, 1) + ' ns';
+  $('outH').textContent = fmt0(pitch()*100, 2) + ' cm';
+
+  const tSchirm = period()*Math.pow(10, state.slowExp);
+  $('outSlow').textContent = 'ein Umlauf dauert am Schirm ' + fmt(tSchirm, 1) + ' s';
+
+  const w = beamWarning();
+  $('warnBox').innerHTML = w ? '<div class="warn">' + w + '</div>' : '';
+
+  syncMess();
+  draw();
+}
+
+/* Tabelle: Klick auf das Kreuz loescht die Zeile. */
+$('tabelle').addEventListener('click', e => {
+  const i = e.target && e.target.dataset ? e.target.dataset.i : undefined;
+  if(i === undefined) return;
+  delRow(parseInt(i, 10));
+  syncAll();
+});
+
+function copyTable(){
+  if(!rows.length) return;
+  navigator.clipboard.writeText(tableText('\t'));
+}
+function saveCsv(){
+  if(!rows.length) return;
+  const blob = new Blob(['﻿' + tableText(';')], { type: 'text/csv;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = window.URL.createObjectURL(blob);
+  a.download = 'fadenstrahlrohr.csv';
+  a.click();
+  setTimeout(() => window.URL.revokeObjectURL(a.href), 1000);
+}
+
+/* Hochgestellter Exponent fuer die Zeitlupenanzeige. */
+function hoch(x){
+  const z = { '0':'⁰','1':'¹','2':'²','3':'³','4':'⁴','5':'⁵','6':'⁶','7':'⁷','8':'⁸','9':'⁹','.':'·',',':'·' };
+  return String(Math.round(x*10)/10).split('').map(c => z[c] || c).join('');
+}
+
+/* ====================== Messen und auswerten ======================== */
+/* Der Radius ist die EINZIGE Groesse, die man am echten Rohr wirklich
+   abliest - an einem Spiegelmassstab, auf etwa einen Millimeter genau.
+   B, v, T und h stehen dagegen fest, sobald die Regler stehen. */
+
+const ERR_REL = 0.025;    // bis 2,5 % Ablesefehler
+const EM_LIT  = 1.75882001076e11;
+
+/* Volle Durchmischung nach jedem Wert - ohne sie landen die geordneten
+   Eingaben in einem schmalen Band statt zu streuen.  Wie coulomb.html. */
+function hash32(vals){
+  let h = 2166136261 >>> 0;
+  for(const v of vals){
+    h = Math.imul((h ^ (v | 0)) >>> 0, 16777619) >>> 0;
+    h = Math.imul((h ^ (h >>> 16)) >>> 0, 2246822507) >>> 0;
+    h = Math.imul((h ^ (h >>> 13)) >>> 0, 3266489909) >>> 0;
+    h = (h ^ (h >>> 16)) >>> 0;
+  }
+  return h >>> 0;
+}
+const rand11 = vals => hash32(vals)/4294967296*2 - 1;
+
+/* Der abgelesene Radius: deterministisch aus den Einstellungen, damit
+   dieselbe Einstellung immer denselben Wert liefert und alle Schueler
+   dieselben Zahlen bekommen. */
+function readRadius(){
+  const w = radius();
+  if(state.ideal) return w;
+  const f = 1 + ERR_REL*rand11([Math.round(state.U), Math.round(state.I*100),
+                                Math.round(state.alpha), 11]);
+  return Math.round(w*f*1000)/1000;        // auf 1 mm, wie am Massstab
+}
+
+/* Gespeichert werden darf nur, was man auch messen koennte. */
+function canMeasure(){
+  // Zuerst die Polung: bei umgekehrtem Strom ist der Kreis vielleicht
+  // klein genug, er laeuft nur andersherum aus dem Kolben.  "Passt nicht
+  // in den Kolben" waere dort die falsche Auskunft.
+  if(state.rev && exitTime() !== null)
+    return { ok: false, grund: 'Der Spulenstrom ist andersherum gepolt, der Strahl '
+                             + 'biegt sofort gegen die Glaswand.' };
+  if(state.alpha !== 90)
+    return { ok: false, grund: 'e/m lässt sich nur bestimmen, wenn der Strahl '
+                             + 'senkrecht ins Feld geht (α = 90°).' };
+  if(exitTime() !== null)
+    return { ok: false, grund: 'Der Kreis passt nicht in den Kolben, sein Radius '
+                             + 'ist nicht ablesbar.' };
+  return { ok: true, grund: '' };
+}
+
+const rows = [];
+function addRow(){
+  if(!canMeasure().ok) return false;
+  rows.push({ U: state.U, I: state.I, B: Math.abs(bField()), r: readRadius() });
+  return true;
+}
+function delRow(i){ rows.splice(i, 1); }
+function clearRows(){ rows.length = 0; }
+
+/* e/m = 2U/(B^2 r^2) - gilt nur bei senkrechtem Eintritt. */
+function emOf(row){ return 2*row.U/(row.B*row.B*row.r*row.r); }
+
+function emMean(){
+  if(!rows.length) return null;
+  let s = 0;
+  for(const r of rows) s += emOf(r);
+  return s/rows.length;
+}
+
+/* Linearisierung: aus r^2 = 2U/((e/m) B^2) folgt, dass r^2 ueber U/B^2
+   eine Ursprungsgerade mit der Steigung 2/(e/m) ist. */
+const plotX = row => row.U/(row.B*row.B);
+const plotY = row => row.r*row.r;
+
+function emFit(){
+  if(rows.length < 2) return null;
+  let sxy = 0, sxx = 0;
+  for(const r of rows){ sxy += plotX(r)*plotY(r); sxx += plotX(r)*plotX(r); }
+  if(!(sxx > 0)) return null;
+  const slope = sxy/sxx;
+  // Relativ-Residuentest wie in coulomb.html: liegen die Punkte nicht
+  // proportional, waere eine Ursprungsgerade eine Behauptung.
+  let sr = 0, sy = 0;
+  for(const r of rows){
+    const d = plotY(r) - slope*plotX(r);
+    sr += d*d; sy += plotY(r)*plotY(r);
+  }
+  if(sy > 0 && Math.sqrt(sr/sy) > 0.12) return null;
+  return { slope: slope, em: 2/slope, n: rows.length };
+}
+
+/* ---------------------------- Darstellung --------------------------- */
+function tableText(sep){
+  const kopf = ['Nr.', 'U in V', 'I in A', 'B in mT', 'r in cm', 'e/m in C/kg'];
+  const zeilen = [kopf.join(sep)];
+  rows.forEach((r, i) => {
+    // Genug Stellen, dass sich e/m aus den gedruckten Zahlen
+    // nachrechnen laesst - sonst stimmt im Idealmodus die exportierte
+    // Tabelle nicht mit dem angezeigten Ergebnis ueberein.
+    zeilen.push([i+1, fmt(r.U, 0), fmt(r.I, 2), fmt(r.B*1000, 4),
+                 fmt(r.r*100, 2), fmt(emOf(r)/1e11, 4) + '·10^11'].join(sep));
+  });
+  return zeilen.join('\r\n');
+}
+
+function renderTable(){
+  if(!rows.length){
+    $('tabelle').innerHTML = '<div class="leer">Noch keine Messwerte.</div>';
+    return;
+  }
+  let h = '<table><tr><th>Nr.</th><th>U/V</th><th>I/A</th><th>r/cm</th>'
+        + '<th>e/m&nbsp;·10¹¹</th><th></th></tr>';
+  rows.forEach((r, i) => {
+    h += '<tr><td>' + (i+1) + '</td><td>' + fmt(r.U, 0) + '</td><td>' + fmt(r.I, 2)
+       + '</td><td>' + fmt(r.r*100, 1) + '</td><td>' + fmt(emOf(r)/1e11, 2)
+       + '</td><td class="x" data-i="' + i + '">×</td></tr>';
+  });
+  $('tabelle').innerHTML = h + '</table>';
+}
+
+const pcv = document.getElementById('plot');
+const pctx = pcv.getContext('2d');
+
+function drawPlot(){
+  const r = pcv.getBoundingClientRect();
+  const w = Math.max(120, Math.floor(r.width)), h = Math.max(100, Math.floor(r.height));
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  pcv.width = Math.floor(w*dpr); pcv.height = Math.floor(h*dpr);
+  pcv.dataset.h = String(h);
+  pctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  pctx.fillStyle = '#101827';
+  pctx.fillRect(0, 0, w, h);
+
+  const L = 40, R = 10, T = 12, Bm = 26;
+  pctx.strokeStyle = 'rgba(255,255,255,0.18)';
+  pctx.lineWidth = 1;
+  pctx.beginPath();
+  pctx.moveTo(L, T); pctx.lineTo(L, h-Bm); pctx.lineTo(w-R, h-Bm);
+  pctx.stroke();
+
+  pctx.font = '10px "Segoe UI",system-ui,sans-serif';
+  pctx.fillStyle = 'rgba(139,152,179,0.9)';
+  pctx.textAlign = 'left'; pctx.textBaseline = 'top';
+  pctx.fillText('r² in cm²', L + 3, T);
+  pctx.textAlign = 'right'; pctx.textBaseline = 'bottom';
+  pctx.fillText('U/B² in V/mT²', w - R, h - 6);
+
+  if(!rows.length) return;
+  let xm = 0, ym = 0;
+  for(const row of rows){
+    xm = Math.max(xm, plotX(row)/1e6);        // V/mT^2
+    ym = Math.max(ym, plotY(row)*1e4);        // cm^2
+  }
+  xm = xm*1.15 || 1; ym = ym*1.15 || 1;
+  const PX = x => L + (w - L - R)*x/xm;
+  const PY = y => (h - Bm) - (h - Bm - T)*y/ym;
+
+  const f = emFit();
+  if(f){
+    pctx.strokeStyle = 'rgba(125,255,196,0.8)';
+    pctx.lineWidth = 1.6;
+    const yEnd = f.slope*(xm*1e6)*1e4;
+    pctx.beginPath(); pctx.moveTo(PX(0), PY(0)); pctx.lineTo(PX(xm), PY(yEnd)); pctx.stroke();
+  }
+  pctx.fillStyle = '#ffc857';
+  for(const row of rows){
+    pctx.beginPath();
+    pctx.arc(PX(plotX(row)/1e6), PY(plotY(row)*1e4), 3, 0, 6.2832);
+    pctx.fill();
+  }
+}
+
+function syncMess(){
+  const c = canMeasure();
+  $('btnMessen').disabled = !c.ok;
+  $('messHint').textContent = c.ok
+    ? 'Radius ablesen und speichern.'
+    : c.grund;
+  renderTable();
+  const m = emMean(), f = emFit();
+  $('outEm').textContent    = m === null ? '–' : fmt(m/1e11, 3) + '·10¹¹ C/kg';
+  $('outEmFit').textContent = f === null ? '–'
+    : fmt(f.em/1e11, 3) + '·10¹¹ C/kg  (' + (f.em >= EM_LIT ? '+' : '')
+      + fmt(100*(f.em - EM_LIT)/EM_LIT, 1) + ' %)';
+  drawPlot();
+}
+
+/* -------------------------------- Lauf ------------------------------ */
+let tLast = 0;
+function frame(ts){
+  if(tLast){
+    clock += Math.min(0.05, (ts - tLast)/1000);
+    draw();
+  }
+  tLast = ts;
+  requestAnimationFrame(frame);
+}
+
+initControls();
+resize();
+syncAll();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
