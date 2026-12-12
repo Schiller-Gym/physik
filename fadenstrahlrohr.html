@@ -187,6 +187,7 @@
     <div class="btnrow" style="margin-top:8px;">
       <button id="btnKopieren">Kopieren</button>
       <button id="btnCsv">Als CSV</button>
+      <button id="btnGgb" title="CSV mit genau zwei Spalten: U/B² und r², in SI">GeoGebra</button>
     </div>
   </div>
 
@@ -702,7 +703,8 @@ const BUTTONS = [
   ['btnMessen',     () => addRow()],
   ['btnLeeren',     () => clearRows()],
   ['btnKopieren',   () => copyTable()],
-  ['btnCsv',        () => saveCsv()]
+  ['btnCsv',        () => saveCsv()],
+  ['btnGgb',        () => saveGeo()]
 ];
 
 const PRESETS = {
@@ -818,6 +820,28 @@ function saveCsv(){
   const a = document.createElement('a');
   a.href = window.URL.createObjectURL(blob);
   a.download = 'fadenstrahlrohr.csv';
+  a.click();
+  setTimeout(() => window.URL.revokeObjectURL(a.href), 1000);
+}
+
+/* GeoGebra bekommt GENAU zwei Spalten - mehr kann der Import ueber das
+   Drei-Punkte-Menue der x-Spalte nicht brauchen -, und zwar die fertige
+   Linearisierung U/B^2 und r^2.  Beide in SI, denn nur dann ist die
+   Steigung der Ursprungsgeraden 2/(e/m); in V/mT^2 und cm^2, wie das
+   Diagramm sie auftraegt, steckte darin ein Faktor 0,01, den im
+   Regressionsergebnis niemand sieht.  Keine BOM: ueber die stolpert der
+   GeoGebra-Import, anders als Excel. */
+function geoText(){
+  const zeilen = ['U/B^2 in V/T^2;r^2 in m^2'];
+  for(const r of rows) zeilen.push(fmt(plotX(r), 0) + ';' + fmt(plotY(r), 8));
+  return zeilen.join('\r\n');
+}
+function saveGeo(){
+  if(!rows.length) return;
+  const blob = new Blob([geoText()], { type: 'text/csv;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = window.URL.createObjectURL(blob);
+  a.download = 'fadenstrahlrohr_em.csv';
   a.click();
   setTimeout(() => window.URL.revokeObjectURL(a.href), 1000);
 }
