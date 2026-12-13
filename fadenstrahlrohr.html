@@ -186,7 +186,7 @@
     <div class="btnrow" style="margin-top:8px;">
       <button id="btnKopieren">Kopieren</button>
       <button id="btnCsv">Als CSV</button>
-      <button id="btnGgb" title="CSV mit genau zwei Spalten: U/B² und r², in SI">GeoGebra</button>
+      <button id="btnGgb" title="CSV mit genau zwei Spalten: (B·r)²/2 und U, in SI – die Steigung ist dann e/m">GeoGebra</button>
     </div>
   </div>
 
@@ -865,14 +865,17 @@ function saveCsv(){
 
 /* GeoGebra bekommt GENAU zwei Spalten - mehr kann der Import ueber das
    Drei-Punkte-Menue der x-Spalte nicht brauchen -, und zwar die fertige
-   Linearisierung U/B^2 und r^2.  Beide in SI, denn nur dann ist die
-   Steigung der Ursprungsgeraden 2/(e/m); in V/mT^2 und cm^2, wie das
-   Diagramm sie auftraegt, steckte darin ein Faktor 0,01, den im
+   Linearisierung (B*r)^2/2 und U.  Beide in SI, denn nur dann IST die
+   Steigung der Ausgleichsgeraden e/m; in mT^2*cm^2, wie das Diagramm die
+   x-Achse auftraegt, steckte darin ein Faktor 1e10, den im
    Regressionsergebnis niemand sieht.  Keine BOM: ueber die stolpert der
-   GeoGebra-Import, anders als Excel. */
+   GeoGebra-Import, anders als Excel.
+
+   Die x-Werte liegen um 1e-9, deshalb 15 Nachkommastellen - das sind
+   immer noch sechs geltende Ziffern, mehr als die Ablesung hergibt. */
 function geoText(){
-  const zeilen = ['U/B^2 in V/T^2;r^2 in m^2'];
-  for(const r of rows) zeilen.push(fmt(plotX(r), 0) + ';' + fmt(plotY(r), 8));
+  const zeilen = ['(B*r)^2/2 in T^2m^2;U in V'];
+  for(const r of rows) zeilen.push(fmt(plotX(r), 15) + ';' + fmt(plotY(r), 0));
   return zeilen.join('\r\n');
 }
 function saveGeo(){
@@ -960,10 +963,21 @@ function emMean(){
   return s/rows.length;
 }
 
-/* Linearisierung: aus r^2 = 2U/((e/m) B^2) folgt, dass r^2 ueber U/B^2
-   eine Ursprungsgerade mit der Steigung 2/(e/m) ist. */
-const plotX = row => row.U/(row.B*row.B);
-const plotY = row => row.r*row.r;
+/* Linearisierung.  Aus e*U = 1/2*m*v^2 mit v = (e/m)*B*r folgt
+       U = (e/m) * (B*r)^2 / 2,
+   also ist die STEIGUNG selbst die spezifische Ladung - kein Faktor 2,
+   kein Kehrwert.  Das ist nicht nur bequemer als r^2 ueber U/B^2, es ist
+   auch robuster: dort traegt die y-Achse den gemessenen Radius im
+   Quadrat, und der Punkt mit dem groessten Hebel zieht die Ausgleichs-
+   gerade.  Hier steht auf der y-Achse die exakt eingestellte Spannung.
+   Gemessen an denselben elf Messwerten liegt eine freie Gerade ueber
+   beide Reihen damit bei -0,9 % statt bei -4,3 %.  */
+const plotX = row => Math.pow(row.B*row.r, 2)/2;
+const plotY = row => row.U;
+/* Anzeigefaktoren des gezeichneten Diagramms: SI waere auf den Achsen
+   unlesbar (x liegt bei 1e-9), also mT^2*cm^2 fuer x und V fuer y. */
+const PLOT_XF = 1e10;
+const PLOT_YF = 1;
 
 function emFit(){
   if(rows.length < 2) return null;
@@ -979,7 +993,7 @@ function emFit(){
     sr += d*d; sy += plotY(r)*plotY(r);
   }
   if(sy > 0 && Math.sqrt(sr/sy) > 0.12) return null;
-  return { slope: slope, em: 2/slope, n: rows.length };
+  return { slope: slope, em: slope, n: rows.length };
 }
 
 /* ---------------------------- Darstellung --------------------------- */
@@ -1034,15 +1048,15 @@ function drawPlot(){
   pctx.font = '10px "Segoe UI",system-ui,sans-serif';
   pctx.fillStyle = 'rgba(139,152,179,0.9)';
   pctx.textAlign = 'left'; pctx.textBaseline = 'top';
-  pctx.fillText('r² in cm²', L + 3, T);
+  pctx.fillText('U in V', L + 3, T);
   pctx.textAlign = 'right'; pctx.textBaseline = 'bottom';
-  pctx.fillText('U/B² in V/mT²', w - R, h - 6);
+  pctx.fillText('(B·r)²/2 in mT²·cm²', w - R, h - 6);
 
   if(!rows.length) return;
   let xm = 0, ym = 0;
   for(const row of rows){
-    xm = Math.max(xm, plotX(row)/1e6);        // V/mT^2
-    ym = Math.max(ym, plotY(row)*1e4);        // cm^2
+    xm = Math.max(xm, plotX(row)*PLOT_XF);
+    ym = Math.max(ym, plotY(row)*PLOT_YF);
   }
   xm = xm*1.15 || 1; ym = ym*1.15 || 1;
   const PX = x => L + (w - L - R)*x/xm;
@@ -1052,13 +1066,15 @@ function drawPlot(){
   if(f){
     pctx.strokeStyle = 'rgba(125,255,196,0.8)';
     pctx.lineWidth = 1.6;
-    const yEnd = f.slope*(xm*1e6)*1e4;
+    // Die Gerade in Anzeigeeinheiten: erst zurueck nach SI, dann mit der
+    // Steigung multiplizieren, dann wieder in Anzeigeeinheiten.
+    const yEnd = f.slope*(xm/PLOT_XF)*PLOT_YF;
     pctx.beginPath(); pctx.moveTo(PX(0), PY(0)); pctx.lineTo(PX(xm), PY(yEnd)); pctx.stroke();
   }
   pctx.fillStyle = '#ffc857';
   for(const row of rows){
     pctx.beginPath();
-    pctx.arc(PX(plotX(row)/1e6), PY(plotY(row)*1e4), 3, 0, 6.2832);
+    pctx.arc(PX(plotX(row)*PLOT_XF), PY(plotY(row)*PLOT_YF), 3, 0, 6.2832);
     pctx.fill();
   }
 }
