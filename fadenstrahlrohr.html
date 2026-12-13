@@ -123,7 +123,6 @@
     <div class="state">
       <span class="k">Magnetische Flussdichte B</span><span class="v" id="outB">–</span>
       <span class="k">Geschwindigkeit v</span><span class="v" id="outV">–</span>
-      <span class="k">abgelesener Radius r</span><span class="v" id="outR">–</span>
       <span class="k">Umlaufdauer T</span><span class="v" id="outT">–</span>
       <span class="k">Ganghöhe h</span><span class="v" id="outH">–</span>
     </div>
@@ -198,10 +197,16 @@
       eine <b>Kreisbahn</b> — und weil nur der Teil der Geschwindigkeit quer zum Feld
       abgelenkt wird, aus schräg eintretenden Elektronen eine <b>Schraubenlinie</b>.<br><br>
 
-      Der Maßstab im Kolben misst den <b>Durchmesser</b> des Leuchtkreises — der
-      angezeigte Radius ist seine Hälfte, auf den Millimeter genau abgelesen. Er weicht
-      deshalb etwas vom gezeichneten Kreis ab; genau das ist die Ablesegenauigkeit, die
-      sich am Ende im Ergebnis für e/m wiederfindet.<br><br>
+      Den Radius nennt die Anzeige <b>mit Absicht nicht</b>: er ist die einzige Größe
+      dieses Versuchs, die man wirklich misst. Der Maßstab im Kolben ist in Millimeter
+      geteilt und misst den <b>Durchmesser</b> des Leuchtkreises — der Radius ist seine
+      Hälfte.<br><br>
+
+      „Messwert speichern" trägt den Radius so in die Tabelle ein, wie ihn jemand an
+      einem Spiegelmaßstab abliest: auf den Millimeter gerundet und um ein bis zwei
+      Prozent danebengegriffen. Der gespeicherte Wert weicht deshalb etwas vom
+      gezeichneten Kreis ab; genau diese Ablesegenauigkeit findet sich am Ende im
+      Ergebnis für e/m wieder.<br><br>
 
       Achte auf die <b>Umlaufdauer T</b>: sie hängt nicht von der Beschleunigungsspannung
       ab. Halte mit „Vergleichsbahn festhalten" eine Bahn fest und ändere dann die
@@ -497,25 +502,60 @@ function drawDevice(){
   drawGun();
 }
 
-/* Zentimetermassstab senkrecht ueber der Blende - daran liest man am
-   echten Rohr den Durchmesser des Leuchtkreises ab. */
+/* Massstab senkrecht ueber der Blende - daran liest man am echten Rohr
+   den Durchmesser des Leuchtkreises ab, und weil die Anzeige den Radius
+   nicht mehr nennt, ist er hier die einzige Quelle fuer die Messung.
+
+   Die Teilung richtet sich danach, wie breit ein Millimeter auf dem
+   Schirm wirklich ist - gemessen an der PROJIZIERTEN Strecke, nicht an
+   PPM allein: dreht man die Szene zum Pol hin, staucht sich die
+   senkrechte Achse, und eine feste Millimeterteilung verschmoelze dort
+   zu einem grauen Band. */
+const TICK_MIN_PX = 2.4;       // engster noch unterscheidbarer Strichabstand
+const LABEL_MIN_PX = 16;       // ab hier bekommt jeder Zentimeter eine Zahl
+const LETZTE_CM = Math.floor((R_KOLBEN - Y_BLENDE)*100 + 1e-9);   // 15
+
+function tickPx(laenge){
+  const a = project({ x:0, y: Y_BLENDE, z:0 });
+  const b = project({ x:0, y: Y_BLENDE + laenge, z:0 });
+  return Math.hypot(b.sx - a.sx, b.sy - a.sy);
+}
+
+function scaleStep(){
+  if(tickPx(0.001) >= TICK_MIN_PX) return 0.001;
+  if(tickPx(0.005) >= TICK_MIN_PX) return 0.005;
+  return 0.01;
+}
+
 function drawScale(){
   const mass = a => 'rgba(195,205,224,' + (0.55*a).toFixed(3) + ')';
   strokePath([{x:0,y:Y_BLENDE,z:0}, {x:0,y:R_KOLBEN,z:0}], mass, 1, false);
   ctx.font = '10.5px "Segoe UI",system-ui,sans-serif';
   ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-  for(let cm = 0; cm <= 15; cm++){
-    const y = Y_BLENDE + cm/100;
+  const schritt = scaleStep();
+  // Jeden Zentimeter beziffern lohnt nur, wenn die Zahlen nicht
+  // uebereinanderstehen; sonst bleibt es bei der Marke alle 5 cm.
+  const jedesCm = tickPx(0.01) >= LABEL_MIN_PX;
+  const n = Math.round(0.15/schritt);
+  for(let i = 0; i <= n; i++){
+    const mm = i*schritt*1000;
+    const y = Y_BLENDE + i*schritt;
     if(y > R_KOLBEN + 1e-9) break;
-    const lang = cm % 5 === 0;
+    // drei Strichlaengen: Millimeter, halber Zentimeter, Zentimeter
+    const voll = Math.abs(mm % 10) < 1e-6;
+    const halb = Math.abs(mm % 5) < 1e-6;
+    const lang = voll ? 0.009 : (halb ? 0.006 : 0.0035);
     const p = project({ x:0, y:y, z:0 });
-    const q = project({ x: lang ? 0.009 : 0.005, y:y, z:0 });
-    ctx.strokeStyle = mass(fade(p.dep, 1));
+    const q = project({ x: lang, y:y, z:0 });
+    ctx.strokeStyle = mass(fade(p.dep, voll ? 1 : 0.7));
     ctx.lineWidth = 1;
     ctx.beginPath(); ctx.moveTo(p.sx, p.sy); ctx.lineTo(q.sx, q.sy); ctx.stroke();
-    if(lang){
+    if(voll && (jedesCm || mm % 50 < 1e-6)){
       ctx.fillStyle = 'rgba(195,205,224,0.6)';
-      ctx.fillText(fmt(cm, 0) + ' cm', q.sx + 4, q.sy);
+      // Bei jedem Zentimeter nur die Zahl; die Einheit traegt allein die
+      // oberste Marke, sonst stuende "cm" fuenfzehnmal untereinander.
+      const einheit = !jedesCm || Math.abs(mm/10 - LETZTE_CM) < 1e-6;
+      ctx.fillText(fmt(mm/10, 0) + (einheit ? ' cm' : ''), q.sx + 4, q.sy);
     }
   }
 }
@@ -784,11 +824,10 @@ function syncAll(){
   $('outB').textContent = fmt0(B*1000, 3) + ' mT';
   $('outV').textContent = (v/1e6).toFixed(2).replace('.', ',') + '·10⁶ m/s = '
                         + fmt(100*v/C_LIGHT, 1) + ' % c';
-  // Der Radius ist die EINZIGE Groesse, die man wirklich abliest.  Hier
-  // stand vorher der wahre Wert, waehrend die Tabelle den abgelesenen
-  // speicherte: zwei verschiedene Zahlen fuer dieselbe Sache, ohne ein
-  // Wort dazu.
-  $('outR').textContent = fmt0(readRadius()*100, 2) + ' cm';
+  // Der Radius steht hier mit Absicht NICHT.  Er ist die einzige Groesse,
+  // die man wirklich misst - stuende sie in der Anzeige, laese niemand
+  // mehr am Massstab ab, und genau das soll die Seite verlangen.  Beim
+  // Speichern traegt readRadius() den Wert in die Tabelle ein.
   $('outT').textContent = fmt0(period()*1e9, 1) + ' ns';
   $('outH').textContent = fmt0(pitch()*100, 2) + ' cm';
 
