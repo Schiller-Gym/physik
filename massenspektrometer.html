@@ -1,0 +1,984 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Massenspektrometer</title>
+<style>
+  :root{
+    --bg:#0b0f18; --panel:#131a27; --panel2:#1a2233; --line:#26314a;
+    --text:#e6ecf7; --muted:#8b98b3;
+    --efeld:#ffc857; --bfeld:#4da3ff; --bahn:#7dffc4; --det:#9aa7c4;
+  }
+  *{box-sizing:border-box;}
+  html,body{height:100%;margin:0;}
+  body{
+    background:var(--bg);color:var(--text);
+    font-family:"Segoe UI",system-ui,-apple-system,Roboto,sans-serif;
+    display:flex;overflow:hidden;
+  }
+
+  #sidebar{
+    width:352px;min-width:352px;height:100%;
+    background:var(--panel);border-right:1px solid var(--line);
+    overflow-y:auto;padding:16px 16px 40px;
+  }
+  #sidebar::-webkit-scrollbar{width:9px;}
+  #sidebar::-webkit-scrollbar-thumb{background:#2a3550;border-radius:5px;}
+
+  h1{font-size:17px;margin:0 0 2px;}
+  .sub{font-size:12px;color:var(--muted);margin-bottom:16px;}
+
+  .group{
+    background:var(--panel2);border:1px solid var(--line);
+    border-radius:10px;padding:12px;margin-bottom:12px;
+  }
+  .group > h2{
+    font-size:11px;text-transform:uppercase;letter-spacing:1.1px;
+    color:var(--muted);margin:0 0 10px;font-weight:600;
+  }
+  .group.aus{display:none;}
+
+  .row{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:4px;}
+  .row label{font-size:12.5px;color:#c3cde0;}
+  .val{font-size:12.5px;color:var(--efeld);font-variant-numeric:tabular-nums;}
+  .hint{font-size:11px;color:var(--muted);margin:-8px 0 12px;line-height:1.5;}
+  .hint:last-child{margin-bottom:0;}
+
+  input[type=range]{
+    -webkit-appearance:none;appearance:none;width:100%;height:4px;
+    background:#2c3752;border-radius:3px;outline:none;margin:5px 0 12px;
+  }
+  input[type=range]::-webkit-slider-thumb{
+    -webkit-appearance:none;width:15px;height:15px;border-radius:50%;
+    background:var(--efeld);cursor:pointer;border:2px solid #1a2233;
+  }
+  input[type=range]::-moz-range-thumb{
+    width:13px;height:13px;border-radius:50%;background:var(--efeld);
+    cursor:pointer;border:2px solid #1a2233;
+  }
+
+  select{
+    width:100%;background:#22304b;color:#d7e1f2;border:1px solid #33425f;
+    border-radius:7px;padding:6px 8px;font-size:12.5px;font-family:inherit;
+    cursor:pointer;
+  }
+
+  .check{display:flex;align-items:center;gap:8px;margin-bottom:8px;font-size:12.5px;color:#c3cde0;cursor:pointer;}
+  .check:last-child{margin-bottom:0;}
+  .check input{accent-color:var(--efeld);width:14px;height:14px;cursor:pointer;}
+
+  .state{display:grid;grid-template-columns:auto 1fr;gap:6px 10px;font-size:12.5px;align-items:baseline;}
+  .state .k{color:var(--muted);}
+  .state .v{color:var(--text);font-variant-numeric:tabular-nums;text-align:right;
+            white-space:nowrap;}
+  .state .gross{color:var(--bahn);font-weight:600;}
+
+  button{
+    background:#22304b;color:#d7e1f2;border:1px solid #33425f;
+    border-radius:7px;padding:6px 10px;font-size:12px;cursor:pointer;
+    font-family:inherit;
+  }
+  button:hover:not(:disabled){background:#2b3b5c;}
+  button:disabled{opacity:.45;cursor:default;}
+  .btnrow{display:flex;gap:6px;flex-wrap:wrap;}
+
+  .tabs{display:flex;gap:6px;margin-bottom:12px;}
+  .tabs button{flex:1;padding:9px 6px;font-size:12px;line-height:1.35;}
+  .tabs button.an{background:#2f4a7a;border-color:#4d7fd0;color:#eaf1ff;}
+
+  .legend{font-size:11.5px;color:var(--muted);line-height:1.7;}
+  .legend b{color:#c3cde0;font-weight:600;}
+  .note{
+    background:#22283a;border-left:3px solid #4d7fd0;
+    padding:7px 9px;border-radius:0 6px 6px 0;margin-top:9px;
+    font-size:11.5px;line-height:1.6;color:#a9b6cf;
+  }
+  .warn{
+    background:#3a2a20;border-left:3px solid #ff8a5c;
+    padding:7px 9px;border-radius:0 6px 6px 0;margin-top:9px;
+    font-size:11.5px;line-height:1.6;color:#ffd0ba;
+  }
+  .gut{
+    background:#1e3328;border-left:3px solid #4ddf9a;
+    padding:7px 9px;border-radius:0 6px 6px 0;margin-top:9px;
+    font-size:11.5px;line-height:1.6;color:#b7f0d2;
+  }
+
+  #stage{flex:1;position:relative;height:100%;min-width:0;}
+  #cv{display:block;position:absolute;inset:0;}
+
+  @media (max-width:900px){
+    body{flex-direction:column;overflow:auto;}
+    #sidebar{width:100%;min-width:0;height:auto;max-height:48vh;border-right:none;border-bottom:1px solid var(--line);}
+    #stage{height:52vh;flex:none;}
+  }
+</style>
+</head>
+<body>
+
+<div id="sidebar">
+  <h1>Massenspektrometer</h1>
+  <div class="sub">Geschwindigkeitsfilter und magnetische Massentrennung</div>
+
+  <div class="tabs">
+    <button id="tab1" class="an">Teil 1<br>Geschwindigkeitsfilter</button>
+    <button id="tab2">Teil 2<br>Massenspektrometer</button>
+  </div>
+
+  <div class="group" id="grpMess1">
+    <h2>Ablesen</h2>
+    <div class="state">
+      <span class="k">Elektrische Feldst&auml;rke E</span><span class="v" id="o1E">&ndash;</span>
+      <span class="k">Flussdichte B<sub>1</sub></span><span class="v" id="o1B">&ndash;</span>
+      <span class="k">Elektrische Kraft F<sub>el</sub></span><span class="v" id="o1Fel">&ndash;</span>
+      <span class="k">Lorentzkraft F<sub>L</sub></span><span class="v" id="o1FL">&ndash;</span>
+      <span class="k gross">E / B<sub>1</sub></span><span class="v gross" id="o1EB">&ndash;</span>
+      <span class="k">Ablenkung an der Blende</span><span class="v" id="o1Abl">&ndash;</span>
+    </div>
+    <div id="box1"></div>
+  </div>
+
+  <div class="group aus" id="grpMess2">
+    <h2>Ablesen</h2>
+    <div class="state">
+      <span class="k">Elektrische Feldst&auml;rke E</span><span class="v" id="o2E">&ndash;</span>
+      <span class="k">Flussdichte B<sub>1</sub> (Filter)</span><span class="v" id="o2B1">&ndash;</span>
+      <span class="k gross">durchgelassen v = E/B<sub>1</sub></span><span class="v gross" id="o2V">&ndash;</span>
+      <span class="k">Flussdichte B<sub>2</sub> (Kammer)</span><span class="v" id="o2B2">&ndash;</span>
+    </div>
+    <div class="state" id="trefferListe" style="margin-top:10px;"></div>
+    <div id="box2"></div>
+  </div>
+
+  <div class="group">
+    <h2>Teilchen aus der Quelle</h2>
+    <select id="sorte"></select>
+    <div class="hint" id="sorteHint" style="margin-top:8px;">&ndash;</div>
+  </div>
+
+  <div class="group">
+    <h2>Kondensator</h2>
+    <div class="row"><label>Plattenspannung U</label><span class="val" id="vU"></span></div>
+    <input type="range" id="sU" min="0" max="200" step="5" value="100">
+    <div class="hint">Plattenabstand d = 5,0 cm, L&auml;nge 20,0 cm &middot; obere Platte +, untere &minus;
+      &middot; E&nbsp;=&nbsp;U/d</div>
+  </div>
+
+  <div class="group">
+    <h2>Spulenpaar 1 &ndash; Filterfeld</h2>
+    <div class="row"><label>Spulenstrom I<sub>1</sub></label><span class="val" id="vI1"></span></div>
+    <input type="range" id="sI1" min="0" max="5" step="0.05" value="2.5">
+    <div class="hint">B<sub>1</sub> = 20,0 mT je Ampere &middot; Feld in die Zeichenebene hinein
+      (Kreuze)</div>
+  </div>
+
+  <div class="group" id="grpV">
+    <h2>Eintrittsgeschwindigkeit</h2>
+    <div class="row"><label>Geschwindigkeit v</label><span class="val" id="vV"></span></div>
+    <input type="range" id="sV" min="0" max="150000" step="500" value="40000">
+    <div class="hint">In Teil 1 schie&szlig;t die Quelle ein einzelnes Ion mit genau dieser
+      Geschwindigkeit ein.</div>
+  </div>
+
+  <div class="group aus" id="grpI2">
+    <h2>Spulenpaar 2 &ndash; Trennkammer</h2>
+    <div class="row"><label>Spulenstrom I<sub>2</sub></label><span class="val" id="vI2"></span></div>
+    <input type="range" id="sI2" min="0" max="5" step="0.05" value="2.5">
+    <div class="hint">B<sub>2</sub> = 20,0 mT je Ampere &middot; ebenfalls in die Zeichenebene
+      hinein</div>
+  </div>
+
+  <div class="group">
+    <h2>Darstellung</h2>
+    <label class="check"><input type="checkbox" id="cKraft" checked> Kr&auml;fte als Pfeile</label>
+    <label class="check"><input type="checkbox" id="cSpur" checked> Bahnspur zeichnen</label>
+    <label class="check" id="lblBuendel"><input type="checkbox" id="cBuendel"> B&uuml;ndel mit verschiedenen Geschwindigkeiten</label>
+    <label class="check" id="lblRadius"><input type="checkbox" id="cRadius" checked> Radius der Kreisbahn einzeichnen</label>
+    <div class="row" style="margin-top:10px;"><label>Tempo</label><span class="val" id="vT"></span></div>
+    <input type="range" id="sT" min="0.3" max="3" step="0.1" value="1">
+  </div>
+
+  <div class="group">
+    <h2>Worum es geht</h2>
+    <div class="legend" id="legende"></div>
+  </div>
+</div>
+
+<div id="stage"><canvas id="cv"></canvas></div>
+
+<script>
+'use strict';
+
+/* ============================ Konstanten ============================ */
+const E_LAD   = 1.602176634e-19;     // C,  Elementarladung
+const U_ATOM  = 1.66053906660e-27;   // kg, atomare Masseneinheit
+const M_EL    = 9.1093837015e-31;    // kg, Elektronenmasse
+
+const D_PL     = 0.050;   // m, Plattenabstand
+const L_PL     = 0.200;   // m, Plattenlaenge
+const BLENDE   = 0.003;   // m, halbe Oeffnung der Austrittsblende
+const K_SP     = 0.020;   // T/A, Spulenkonstante beider Paare
+const X_QUELLE = -0.085;  // m, Austritt aus der Ionenquelle
+const KAMMER_B = 0.240;   // m, Breite der Trennkammer
+const DET_MAX  = 0.460;   // m, Laenge der Nachweisplatte
+
+/* Die Ionenmasse ist die Atommasse minus der abgegebenen Elektronen.
+   Der Unterschied betraegt zwar nur rund 3 Hundertstel Promille, aber er
+   kostet nichts und haelt die Zahlen ehrlich. */
+const SORTEN = [
+  {id:'ne20',  name:'\u00B2\u2070Ne\u207A',       mu:19.99244018, z:1, farbe:'#7dffc4'},
+  {id:'ne22',  name:'\u00B2\u00B2Ne\u207A',       mu:21.99138511, z:1, farbe:'#ffd166'},
+  {id:'he4',   name:'\u2074He\u207A',             mu: 4.00260325, z:1, farbe:'#8ecbff'},
+  {id:'ar40',  name:'\u2074\u2070Ar\u207A',       mu:39.96238312, z:1, farbe:'#ff9f7d'},
+  {id:'ne20z', name:'\u00B2\u2070Ne\u00B2\u207A', mu:19.99244018, z:2, farbe:'#d79bff'}
+];
+for(const s of SORTEN){ s.m = s.mu*U_ATOM - s.z*M_EL; s.q = s.z*E_LAD; }
+function sorte(id){ return SORTEN.find(s => s.id === id); }
+
+const AUSWAHL = [
+  {id:'ne20',   label:'\u00B2\u2070Ne\u207A',                       ids:['ne20']},
+  {id:'ne22',   label:'\u00B2\u00B2Ne\u207A',                       ids:['ne22']},
+  {id:'he4',    label:'\u2074He\u207A',                             ids:['he4']},
+  {id:'ar40',   label:'\u2074\u2070Ar\u207A',                       ids:['ar40']},
+  {id:'ne20z',  label:'\u00B2\u2070Ne\u00B2\u207A (zweifach geladen)', ids:['ne20z']},
+  {id:'gemisch',label:'Neon-Gemisch: \u00B2\u2070Ne\u207A + \u00B2\u00B2Ne\u207A', ids:['ne20','ne22']}
+];
+function auswahl(id){ return AUSWAHL.find(a => a.id === id) || AUSWAHL[0]; }
+
+/* ============================= Zustand ============================== */
+const S = {
+  teil:1, sorte:'ne20', U:100, I1:2.50, v:40000, I2:2.50,
+  kraft:true, spur:true, buendel:false, radius:true, tempo:1
+};
+
+const feldE  = () => S.U/D_PL;        // V/m, zeigt nach unten (+ oben)
+const feldB1 = () => S.I1*K_SP;       // T,   in die Ebene hinein
+const feldB2 = () => S.I2*K_SP;       // T,   in die Ebene hinein
+const vFilter = () => feldB1() > 0 ? feldE()/feldB1() : NaN;
+
+/* =========================== Formatierung =========================== */
+function fmt(v, n){ return (isFinite(v) ? v.toFixed(n) : '\u2013').replace('.', ','); }
+
+/* Kraefte liegen bei 10^-16 N - als Zehnerpotenz lesbarer als in aN. */
+function fmtKraft(F){
+  if(!isFinite(F)) return '\u2013';
+  if(F === 0) return '0';
+  const e = Math.floor(Math.log10(Math.abs(F)));
+  return fmt(F/Math.pow(10, e), 2) + '\u00B710' + hoch(e) + ' N';
+}
+const HOCH = {'-':'\u207B','0':'\u2070','1':'\u00B9','2':'\u00B2','3':'\u00B3',
+              '4':'\u2074','5':'\u2075','6':'\u2076','7':'\u2077','8':'\u2078','9':'\u2079'};
+function hoch(n){ return String(n).split('').map(c => HOCH[c] || c).join(''); }
+
+/* ========================= Bahn eines Teilchens ======================
+   Bewegungsgleichung mit E = (0, -E, 0) und B = (0, 0, -B):
+       v x B = (-vy*B, +vx*B, 0)
+       a = (q/m) * ( -vy*B , -E + vx*B , 0 )
+   Fuer eine positive Ladung bei vy = 0 ist also a_y > 0, sobald
+   v*B > E ist: die Lorentzkraft zeigt nach oben, die elektrische nach
+   unten, und beide heben sich bei v = E/B auf.  Weil in dieser
+   Bedingung weder q noch m vorkommen, gilt sie fuer jedes Teilchen. */
+function ablt(st, qm, E, B){
+  return [ st[2], st[3], qm*(-st[3]*B), qm*(-E + st[2]*B) ];
+}
+function rk4(st, dt, qm, E, B){
+  const add = (a, b, h) => [a[0]+h*b[0], a[1]+h*b[1], a[2]+h*b[2], a[3]+h*b[3]];
+  const k1 = ablt(st, qm, E, B);
+  const k2 = ablt(add(st, k1, dt/2), qm, E, B);
+  const k3 = ablt(add(st, k2, dt/2), qm, E, B);
+  const k4 = ablt(add(st, k3, dt), qm, E, B);
+  return [0,1,2,3].map(i => st[i] + dt/6*(k1[i] + 2*k2[i] + 2*k3[i] + k4[i]));
+}
+
+/* Schrittweite: fein genug fuer die Strecke UND fuer die Gyration.  Ohne
+   den zweiten Teil wird aus einem engen Kreis ein Vieleck. */
+function schritt(qm, B, v, laenge){
+  let dt = laenge/Math.max(v, 1)/600;
+  if(B > 0) dt = Math.min(dt, 2*Math.PI/Math.abs(qm*B)/400);
+  return dt;
+}
+
+/* Lineare Interpolation zweier Zustaende auf einen Zielwert einer
+   Komponente - damit Platte, Blende und Detektor exakt getroffen werden. */
+function misch(a, b, f){ return [0,1,2,3].map(i => a[i] + f*(b[i]-a[i])); }
+
+function bahnRechnen(sp, v0, mitKammer){
+  const qm = sp.q/sp.m, E = feldE(), B1 = feldB1(), B2 = mitKammer ? feldB2() : 0;
+  const pts = [];
+  const push = (t, st) => pts.push({t:t, x:st[0], y:st[1], vx:st[2], vy:st[3]});
+  const erg = {pts:pts, status:'durch', yBlende:NaN, treffer:NaN, tEnde:0};
+
+  if(!(v0 > 0)){ erg.status = 'ruht'; push(0, [X_QUELLE,0,0,0]); return erg; }
+
+  /* 1) feldfrei von der Quelle bis zur Eintrittsblende */
+  let st = [X_QUELLE, 0, v0, 0], t = 0;
+  push(t, st);
+  t += (0 - X_QUELLE)/v0;  st = [0, 0, v0, 0];  push(t, st);
+
+  /* 2) durch den Geschwindigkeitsfilter */
+  const dt1 = schritt(qm, B1, v0, L_PL);
+  let n = 0;
+  while(st[0] < L_PL){
+    const nx = rk4(st, dt1, qm, E, B1);
+    t += dt1;
+    if(Math.abs(nx[1]) >= D_PL/2){                   // auf eine Platte gelaufen
+      const f = (Math.sign(nx[1])*D_PL/2 - st[1])/(nx[1] - st[1]);
+      st = misch(st, nx, f);  t += dt1*(f-1);
+      push(t, st);  erg.status = 'platte';  erg.yBlende = st[1];
+      erg.tEnde = t;  return erg;
+    }
+    if(nx[0] >= L_PL){                               // Austrittsebene erreicht
+      const f = (L_PL - st[0])/(nx[0] - st[0]);
+      st = misch(st, nx, f);  t += dt1*(f-1);
+      push(t, st);  break;
+    }
+    st = nx;  push(t, st);
+    if(st[2] <= 0 || ++n > 20000){ erg.status = 'verirrt'; erg.tEnde = t; return erg; }
+  }
+  erg.yBlende = st[1];
+  if(Math.abs(st[1]) > BLENDE){                      // an der Blende haengen geblieben
+    erg.status = 'blende';  erg.tEnde = t;  return erg;
+  }
+  if(!mitKammer){                                    // Teil 1: frei weiterfliegen
+    const rest = 0.055/Math.max(st[2], 1);
+    t += rest;  st = [st[0]+st[2]*rest, st[1]+st[3]*rest, st[2], st[3]];
+    push(t, st);  erg.tEnde = t;  return erg;
+  }
+
+  /* 3) Trennkammer: hier wirkt nur noch das Magnetfeld, die Bahn ist
+     also exakt ein Kreis.  Sie wird gedreht statt integriert - damit
+     traegt der Auftreffpunkt, die einzige Messgroesse des zweiten
+     Versuchsteils, keinen Verfahrensfehler. */
+  if(!(B2 > 0)){
+    const rest = KAMMER_B/Math.max(st[2], 1);
+    t += rest;  st = [st[0]+st[2]*rest, st[1]+st[3]*rest, st[2], st[3]];
+    push(t, st);  erg.status = 'gerade';  erg.tEnde = t;  return erg;
+  }
+  const x0 = st[0], y0 = st[1], ux = st[2], uy = st[3];
+  const Om = sp.q*B2/sp.m;                 // Winkelgeschwindigkeit, mit Vorzeichen
+  const cx = x0 - uy/Om, cy = y0 + ux/Om;  // Mittelpunkt der Kreisbahn
+  const rx = x0 - cx, ry = y0 - cy;
+  const dreh = ph => {
+    const c = Math.cos(ph), s = Math.sin(ph);
+    return [cx + rx*c - ry*s, cy + rx*s + ry*c, ux*c - uy*s, ux*s + uy*c];
+  };
+  const drinnen = q => q[0] > L_PL && q[0] < L_PL + KAMMER_B
+                    && q[1] < DET_MAX + 0.03 && q[1] > -0.04;
+  const SCHRITTE = 900, dphi = Math.PI/SCHRITTE;
+  const tStart = t;
+  for(let i = 1; i <= Math.round(1.02*SCHRITTE); i++){
+    const ph = i*dphi*Math.sign(Om);
+    const q = dreh(ph);
+    if(drinnen(q) || i === 1){ st = q; t = tStart + Math.abs(ph/Om); push(t, st); continue; }
+    /* Die Austrittsstelle auf ein Zehntausendstel Bogenmass genau suchen */
+    let a = (i-1)*dphi*Math.sign(Om), b = ph;
+    for(let k = 0; k < 40; k++){
+      const mi = (a+b)/2;
+      if(drinnen(dreh(mi))) a = mi; else b = mi;
+    }
+    st = dreh(b);  t = tStart + Math.abs(b/Om);  push(t, st);
+    /* Zurueck an der Eintrittsebene heisst: die Nachweisplatte getroffen. */
+    if(st[0] <= L_PL + 1e-9 && Math.abs(st[1]) > 0.004){
+      erg.treffer = st[1];  erg.status = 'treffer';
+    }else{
+      erg.status = 'raus';
+    }
+    erg.tEnde = t;  return erg;
+  }
+  erg.status = 'raus';  erg.tEnde = t;  return erg;
+}
+
+/* ===================== Bahnen fuer die Darstellung ================== */
+let BAHNEN = [];   // [{sp, v0, bahn, haupt}]
+function bahnenNeu(){
+  const a = auswahl(S.sorte);
+  BAHNEN = [];
+  if(S.teil === 1){
+    const sp = sorte(a.ids[0]);
+    if(S.buendel){
+      for(const f of [0.70, 0.85, 1.00, 1.15, 1.30]){
+        BAHNEN.push({sp:sp, v0:S.v*f, bahn:bahnRechnen(sp, S.v*f, false),
+                     haupt:Math.abs(f-1) < 1e-9});
+      }
+    }else{
+      BAHNEN.push({sp:sp, v0:S.v, bahn:bahnRechnen(sp, S.v, false), haupt:true});
+    }
+  }else{
+    const vs = vFilter();
+    for(const id of a.ids){
+      const sp = sorte(id);
+      BAHNEN.push({sp:sp, v0:vs, bahn:bahnRechnen(sp, vs, true), haupt:true});
+    }
+  }
+}
+
+/* Zustand einer Bahn zur Zeit t (in echten Sekunden) */
+function bahnAt(bahn, t){
+  const p = bahn.pts;
+  if(p.length === 0) return null;
+  if(t <= p[0].t) return p[0];
+  if(t >= p[p.length-1].t) return null;
+  let lo = 0, hi = p.length-1;
+  while(hi - lo > 1){ const m = (lo+hi) >> 1; if(p[m].t <= t) lo = m; else hi = m; }
+  const a = p[lo], b = p[hi], f = (b.t - a.t) > 0 ? (t - a.t)/(b.t - a.t) : 0;
+  return {t:t, x:a.x + f*(b.x-a.x), y:a.y + f*(b.y-a.y),
+          vx:a.vx + f*(b.vx-a.vx), vy:a.vy + f*(b.vy-a.vy)};
+}
+
+/* ============================== Leinwand ============================ */
+const cv = document.getElementById('cv');
+const ctx = cv.getContext('2d');
+let W = 0, H = 0, DPR = 1, PPM = 1, OX = 0, OY = 0;
+const MARG = 26;
+
+function sichtfeld(){
+  return S.teil === 1
+    ? {x0:-0.125, x1:0.262, y0:-0.090, y1:0.090}
+    : {x0:-0.125, x1:L_PL+KAMMER_B+0.035, y0:-0.065, y1:DET_MAX+0.045};
+}
+function resize(){
+  const r = cv.parentElement.getBoundingClientRect();
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  W = Math.max(320, Math.floor(r.width));
+  H = Math.max(280, Math.floor(r.height));
+  cv.width  = Math.floor(W*DPR);
+  cv.height = Math.floor(H*DPR);
+  cv.style.width  = W + 'px';
+  cv.style.height = H + 'px';
+  cv.dataset.h = String(H);
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  const f = sichtfeld();
+  PPM = Math.min((W - 2*MARG)/(f.x1 - f.x0), (H - 2*MARG)/(f.y1 - f.y0));
+  OX = W/2 - (f.x0 + f.x1)/2*PPM;
+  OY = H/2 + (f.y0 + f.y1)/2*PPM;
+  draw();
+}
+window.addEventListener('resize', resize);
+
+const sx = x => OX + x*PPM;
+const sy = y => OY - y*PPM;
+
+/* ---------------------------- Zeichenhilfen ------------------------- */
+function linie(x1, y1, x2, y2, farbe, breite, strich){
+  ctx.save();
+  ctx.strokeStyle = farbe; ctx.lineWidth = breite || 1;
+  if(strich) ctx.setLineDash(strich);
+  ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+  ctx.restore();
+}
+/* Pfeil in Bildschirmkoordinaten */
+function pfeil(x1, y1, x2, y2, farbe, breite){
+  const dx = x2-x1, dy = y2-y1, L = Math.hypot(dx, dy);
+  if(L < 1.5) return;
+  const k = Math.min(9 + breite*1.6, L*0.45), ux = dx/L, uy = dy/L;
+  ctx.save();
+  ctx.strokeStyle = farbe; ctx.fillStyle = farbe;
+  ctx.lineWidth = breite; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2 - ux*k*0.8, y2 - uy*k*0.8); ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(x2, y2);
+  ctx.lineTo(x2 - ux*k + uy*k*0.42, y2 - uy*k - ux*k*0.42);
+  ctx.lineTo(x2 - ux*k - uy*k*0.42, y2 - uy*k + ux*k*0.42);
+  ctx.closePath(); ctx.fill();
+  ctx.restore();
+}
+/* Kreuz als Zeichen fuer ein Feld in die Ebene hinein */
+function kreuz(x, y, r, farbe, breite){
+  ctx.save();
+  ctx.strokeStyle = farbe; ctx.lineWidth = breite || 1.2; ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(x-r, y-r); ctx.lineTo(x+r, y+r);
+  ctx.moveTo(x+r, y-r); ctx.lineTo(x-r, y+r);
+  ctx.stroke();
+  ctx.restore();
+}
+/* Unicode kennt kein tiefgestelltes "el" - der Index wird von Hand
+   kleiner gesetzt, so wie es elektronenstrahlerzeugung.html auch tut. */
+function beschriftung(x, y, haupt, index, farbe, px, align){
+  ctx.save();
+  ctx.fillStyle = farbe;
+  ctx.textBaseline = 'middle';
+  ctx.font = '600 ' + px + 'px "Segoe UI",system-ui,sans-serif';
+  const wH = ctx.measureText(haupt).width;
+  ctx.font = '600 ' + Math.round(px*0.72) + 'px "Segoe UI",system-ui,sans-serif';
+  const wI = index ? ctx.measureText(index).width : 0;
+  let x0 = x;
+  if(align === 'center') x0 = x - (wH + wI)/2;
+  else if(align === 'right') x0 = x - (wH + wI);
+  ctx.font = '600 ' + px + 'px "Segoe UI",system-ui,sans-serif';
+  ctx.fillText(haupt, x0, y);
+  if(index){
+    ctx.font = '600 ' + Math.round(px*0.72) + 'px "Segoe UI",system-ui,sans-serif';
+    ctx.fillText(index, x0 + wH, y + px*0.26);
+  }
+  ctx.restore();
+  return wH + wI;
+}
+function text(s, x, y, farbe, px, align, baseline){
+  ctx.save();
+  ctx.fillStyle = farbe;
+  ctx.font = px + 'px "Segoe UI",system-ui,sans-serif';
+  ctx.textAlign = align || 'left';
+  ctx.textBaseline = baseline || 'middle';
+  ctx.fillText(s, x, y);
+  ctx.restore();
+}
+
+/* --------------------------- Teile der Szene ------------------------ */
+function zeichneQuelle(){
+  const x1 = sx(X_QUELLE), x0 = sx(X_QUELLE - 0.032);
+  const y0 = sy(0.021), y1 = sy(-0.021);
+  ctx.save();
+  ctx.fillStyle = '#1c2436'; ctx.strokeStyle = '#3a4866'; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.roundRect(x0, y0, x1-x0, y1-y0, 4); ctx.fill(); ctx.stroke();
+  ctx.restore();
+  /* Spalt */
+  linie(x1, sy(0.021), x1, sy(0.0035), '#6b7a99', 3);
+  linie(x1, sy(-0.0035), x1, sy(-0.021), '#6b7a99', 3);
+  text('Ionen-', (x0+x1)/2, sy(0.0075), '#7d8aa5', Math.max(8, Math.min(11, PPM*0.055)), 'center');
+  text('quelle', (x0+x1)/2, sy(-0.0075), '#7d8aa5', Math.max(8, Math.min(11, PPM*0.055)), 'center');
+}
+
+function zeichneFilter(){
+  const px = Math.max(9, Math.min(13, PPM*0.07));
+  /* Feldbereich zart hinterlegen */
+  ctx.save();
+  ctx.fillStyle = 'rgba(77,163,255,0.045)';
+  ctx.fillRect(sx(0), sy(D_PL/2), L_PL*PPM, D_PL*PPM);
+  ctx.restore();
+
+  /* B1 als Kreuze in die Ebene hinein */
+  const B1 = feldB1();
+  if(B1 > 0){
+    const a = Math.min(0.95, 0.3 + 0.65*(B1/(5*K_SP)));
+    const r = Math.max(2.2, Math.min(4.4, PPM*0.0022));
+    for(let x = 0.010; x < L_PL; x += 0.020)
+      for(const y of [0.0205, 0.0125, -0.0125, -0.0205])
+        kreuz(sx(x), sy(y), r, 'rgba(77,163,255,' + a.toFixed(2) + ')', 1.3);
+  }
+
+  /* E-Feld: Pfeile von der positiven oberen zur negativen unteren Platte */
+  const E = feldE();
+  if(E > 0){
+    const a = Math.min(0.95, 0.35 + 0.6*(E/(200/D_PL)));
+    for(const x of [0.025, 0.075, 0.125, 0.175])
+      pfeil(sx(x), sy(0.0235), sx(x), sy(-0.0235),
+            'rgba(255,200,87,' + a.toFixed(2) + ')', 2);
+  }
+
+  /* Platten */
+  const dicke = Math.max(4, PPM*0.004);
+  ctx.save();
+  ctx.fillStyle = '#c0ccdf';
+  ctx.fillRect(sx(0), sy(D_PL/2) - dicke, L_PL*PPM, dicke);
+  ctx.fillRect(sx(0), sy(-D_PL/2),        L_PL*PPM, dicke);
+  ctx.restore();
+  /* Die Pole stehen links an den Platten: rechts beginnt in Teil 2 die
+     Trennkammer, dort waeren sie im Weg. */
+  text('+', sx(0) - 9, sy(D_PL/2) - dicke/2, '#ff9f7d', px*1.25, 'right');
+  text('\u2212', sx(0) - 9, sy(-D_PL/2) + dicke/2, '#8ecbff', px*1.25, 'right');
+  text('U = ' + fmt(S.U, 0) + ' V', sx(L_PL/2), sy(D_PL/2) - dicke - px*0.9,
+       '#c3cde0', px, 'center');
+  if(S.teil === 1 && B1 > 0){
+    const bw = beschriftung(sx(0.012), sy(-D_PL/2) + dicke + px*1.2, 'B', '1',
+                            'rgba(77,163,255,0.95)', px);
+    text('= ' + fmt(B1*1000, 1) + ' mT', sx(0.012) + bw + 5,
+         sy(-D_PL/2) + dicke + px*1.2, 'rgba(77,163,255,0.8)', px*0.9, 'left');
+  }
+
+  /* Austrittsblende.  In Teil 2 reicht der obere Backen bis an die
+     Nachweisplatte heran, sonst klaffte dazwischen eine Luecke. */
+  const bx = sx(L_PL);
+  linie(bx, sy(D_PL/2), bx, sy(S.teil === 1 ? BLENDE : 0.0102), '#8f9db8', 4);
+  linie(bx, sy(-BLENDE), bx, sy(-D_PL/2), '#8f9db8', 4);
+}
+
+function zeichneKammer(){
+  const px = Math.max(9, Math.min(13, PPM*0.03));
+  const x0 = sx(L_PL), x1 = sx(L_PL + KAMMER_B);
+  const y0 = sy(DET_MAX + 0.02), y1 = sy(-0.018);
+  ctx.save();
+  ctx.fillStyle = 'rgba(77,163,255,0.045)';
+  ctx.strokeStyle = 'rgba(77,163,255,0.22)'; ctx.lineWidth = 1;
+  ctx.fillRect(x0, y0, x1-x0, y1-y0); ctx.strokeRect(x0, y0, x1-x0, y1-y0);
+  ctx.restore();
+
+  const B2 = feldB2();
+  if(B2 > 0){
+    const a = Math.min(0.95, 0.3 + 0.65*(B2/(5*K_SP)));
+    const r = Math.max(2.2, Math.min(4.4, PPM*0.0022));
+    for(let x = L_PL + 0.018; x < L_PL + KAMMER_B - 0.004; x += 0.028)
+      for(let y = 0.012; y < DET_MAX + 0.012; y += 0.028)
+        kreuz(sx(x), sy(y), r, 'rgba(77,163,255,' + a.toFixed(2) + ')', 1.3);
+    beschriftung(sx(L_PL + KAMMER_B) - 6, sy(DET_MAX + 0.038), 'B', '2',
+                 'rgba(77,163,255,0.95)', px*1.1, 'right');
+    text(fmt(B2*1000, 1) + ' mT', sx(L_PL + KAMMER_B) - 6, sy(DET_MAX + 0.038) + px*1.4,
+         'rgba(77,163,255,0.8)', px, 'right');
+  }
+
+  /* Nachweisplatte mit Zentimeterteilung */
+  linie(x0, sy(0.010), x0, sy(DET_MAX), '#aab6cc', 3);
+  for(let i = 0; i <= Math.round(DET_MAX*100); i++){
+    const y = sy(i/100);
+    if(y > sy(0.010)) continue;
+    const lang = (i % 5 === 0);
+    linie(x0, y, x0 - (lang ? 9 : 5), y, lang ? '#c3cde0' : '#7d8aa5', lang ? 1.4 : 1);
+    if(lang && i > 0) text(String(i), x0 - 12, y, '#9aa7c4', px, 'right');
+  }
+  ctx.save();
+  ctx.translate(x0 - 34, sy(DET_MAX/2)); ctx.rotate(-Math.PI/2);
+  text('Nachweisplatte  s in cm', 0, 0, '#7d8aa5', px, 'center');
+  ctx.restore();
+}
+
+/* --------------------------- Bahnen und Ionen ----------------------- */
+const KRAFT_PX = 1.4e17;   // Pixel je Newton
+const KRAFT_MAX = 150;     // laenger wird kein Pfeil gezeichnet
+
+function zeichneBahn(b, tJetzt){
+  const p = b.bahn.pts;
+  if(p.length < 2) return;
+  if(S.spur){
+    ctx.save();
+    ctx.strokeStyle = b.sp.farbe; ctx.globalAlpha = b.haupt ? 0.28 : 0.16;
+    ctx.lineWidth = 1.4; ctx.beginPath();
+    ctx.moveTo(sx(p[0].x), sy(p[0].y));
+    for(let i = 1; i < p.length; i++) ctx.lineTo(sx(p[i].x), sy(p[i].y));
+    ctx.stroke(); ctx.restore();
+  }
+  ctx.save();
+  ctx.strokeStyle = b.sp.farbe; ctx.globalAlpha = b.haupt ? 0.85 : 0.5;
+  ctx.lineWidth = b.haupt ? 2.1 : 1.5; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(sx(p[0].x), sy(p[0].y));
+  for(let i = 1; i < p.length && p[i].t <= tJetzt; i++) ctx.lineTo(sx(p[i].x), sy(p[i].y));
+  ctx.stroke(); ctx.restore();
+}
+
+function zeichneIon(b, pos){
+  const r = Math.max(3.5, Math.min(6.5, PPM*0.004));
+  ctx.save();
+  ctx.shadowColor = b.sp.farbe; ctx.shadowBlur = 11;
+  ctx.fillStyle = b.sp.farbe;
+  ctx.beginPath(); ctx.arc(sx(pos.x), sy(pos.y), r, 0, 2*Math.PI); ctx.fill();
+  ctx.restore();
+}
+
+function zeichneKraefte(b, pos){
+  const sp = b.sp, E = feldE(), B1 = feldB1();
+  const imFilter = pos.x >= 0 && pos.x <= L_PL;
+  const B = imFilter ? B1 : (S.teil === 2 && pos.x > L_PL ? feldB2() : 0);
+  const Ew = imFilter ? E : 0;
+  const Fel = [0, -sp.q*Ew];                              // q*(0,-E)
+  const FL  = [sp.q*(-pos.vy*B), sp.q*(pos.vx*B)];        // q*(v x B)
+  const bel = Math.hypot(Fel[0], Fel[1]), bL = Math.hypot(FL[0], FL[1]);
+  let k = KRAFT_PX;
+  const groesste = Math.max(bel, bL);
+  if(groesste*k > KRAFT_MAX) k = KRAFT_MAX/groesste;
+  const x0 = sx(pos.x), y0 = sy(pos.y);
+  const px = Math.max(10, Math.min(13, PPM*0.05));
+
+  if(bL*k > 2){
+    const x1 = x0 + FL[0]*k, y1 = y0 - FL[1]*k;
+    pfeil(x0, y0, x1, y1, '#4da3ff', 2.6);
+    beschriftung(x1 + (FL[0] >= 0 ? 7 : -7), y1 - (FL[1] > 0 ? 9 : -9), 'F', 'L',
+                 '#4da3ff', px, FL[0] >= 0 ? 'left' : 'right');
+  }
+  if(bel*k > 2){
+    const x1 = x0 + Fel[0]*k, y1 = y0 - Fel[1]*k;
+    pfeil(x0, y0, x1, y1, '#ffc857', 2.6);
+    beschriftung(x1 + 9, y1, 'F', 'el', '#ffc857', px, 'left');
+  }
+}
+
+/* Der Mittelpunkt der Kreisbahn liegt auf der Nachweisplatte, genau auf
+   halber Hoehe des Auftreffpunkts - damit ist s = 2r im Bild ablesbar. */
+function zeichneRadius(){
+  const px = Math.max(9, Math.min(12, PPM*0.028));
+  for(const b of BAHNEN){
+    const s = b.bahn.treffer;
+    if(!isFinite(s)) continue;
+    const r = s/2, cx = sx(L_PL), cy = sy(r);
+    ctx.save();
+    ctx.strokeStyle = b.sp.farbe; ctx.globalAlpha = 0.55;
+    ctx.setLineDash([5, 4]); ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(sx(L_PL + r), cy); ctx.stroke();
+    ctx.setLineDash([]); ctx.globalAlpha = 0.9;
+    ctx.beginPath(); ctx.arc(cx, cy, 2.6, 0, 2*Math.PI); ctx.fillStyle = b.sp.farbe;
+    ctx.fill();
+    ctx.restore();
+    /* Die Beschriftungen zweier dicht beieinander liegender Bahnen
+       wuerden sonst aufeinander fallen. */
+    const f = 0.42 + 0.26*BAHNEN.indexOf(b);
+    text('r', sx(L_PL + r*f), cy - px*0.85, b.sp.farbe, px, 'center');
+  }
+}
+
+function zeichneTreffer(){
+  const px = Math.max(9, Math.min(12, PPM*0.028));
+  const x = sx(L_PL);
+  const marken = [];
+  for(const b of BAHNEN){
+    const s = b.bahn.treffer;
+    if(!isFinite(s)) continue;
+    const y = sy(s);
+    ctx.save();
+    ctx.fillStyle = b.sp.farbe; ctx.shadowColor = b.sp.farbe; ctx.shadowBlur = 9;
+    ctx.fillRect(x, y - 2.2, 17, 4.4);
+    ctx.restore();
+    marken.push({y:y, ty:y, farbe:b.sp.farbe,
+                 txt:b.sp.name + '   s = ' + fmt(Math.round(s*1000)/10, 1) + ' cm'});
+  }
+  /* Die beiden Neon-Isotope liegen nur gut 3 cm auseinander - ohne das
+     Auseinanderschieben lagen die Zahlen uebereinander. */
+  marken.sort((a, b) => a.ty - b.ty);
+  const mind = px*1.45;
+  for(let i = 1; i < marken.length; i++)
+    if(marken[i].ty - marken[i-1].ty < mind) marken[i].ty = marken[i-1].ty + mind;
+  for(const m of marken){
+    if(Math.abs(m.ty - m.y) > 1.5)
+      linie(x + 18, m.y, x + 24, m.ty, m.farbe, 1);
+    text(m.txt, x + 27, m.ty, m.farbe, px, 'left');
+  }
+}
+
+/* ------------------------------- Zeichnen --------------------------- */
+let phase = 0;
+const TEMPO = () => 1e5*S.tempo;        // Anzeigesekunden je echter Sekunde
+function zykluslaenge(){
+  let t = 0;
+  for(const b of BAHNEN) t = Math.max(t, b.bahn.tEnde);
+  return t*TEMPO() + 0.55;
+}
+
+function draw(){
+  ctx.save();
+  ctx.fillStyle = '#0b0f18'; ctx.fillRect(0, 0, W, H);
+  ctx.restore();
+
+  if(S.teil === 2) zeichneKammer();
+  zeichneFilter();
+  zeichneQuelle();
+
+  const tJetzt = phase/TEMPO();
+  for(const b of BAHNEN) zeichneBahn(b, tJetzt);
+  if(S.teil === 2){ if(S.radius) zeichneRadius(); zeichneTreffer(); }
+  for(const b of BAHNEN){
+    const pos = bahnAt(b.bahn, tJetzt);
+    if(!pos) continue;
+    if(S.kraft && b.haupt) zeichneKraefte(b, pos);
+    zeichneIon(b, pos);
+  }
+
+  /* Hinweis auf die Feldrichtung, einmal gross */
+  const px = Math.max(10, Math.min(13, PPM*0.03));
+  text('\u00D7  B zeigt in die Zeichenebene hinein', MARG, H - 14, '#6b7a99', px, 'left');
+}
+
+/* ============================== Bedienung =========================== */
+const $ = id => document.getElementById(id);
+
+function fmtExp(v, n, einheit){
+  if(!isFinite(v)) return '\u2013';
+  if(v === 0) return '0 ' + einheit;
+  const e = Math.floor(Math.log10(Math.abs(v)));
+  if(e >= -1 && e <= 3) return fmt(v, Math.max(0, 2-e)) + ' ' + einheit;
+  return fmt(v/Math.pow(10, e), 2) + '\u00B710' + hoch(e) + ' ' + einheit;
+}
+
+function initSorten(){
+  const sel = $('sorte');
+  for(const a of AUSWAHL){
+    const o = document.createElement('option');
+    o.value = a.id; o.textContent = a.label;
+    sel.appendChild(o);
+  }
+  sel.value = S.sorte;
+}
+
+function sorteText(){
+  const a = auswahl(S.sorte);
+  if(a.ids.length > 1){
+    return 'Die Quelle liefert beide Isotope gleichzeitig. Im Filter sind sie '
+         + 'nicht zu trennen \u2013 beide laufen bei v = E/B\u2081 geradeaus.';
+  }
+  const sp = sorte(a.ids[0]);
+  return 'm = ' + fmt(sp.m/U_ATOM, 4) + ' u = ' + fmtExp(sp.m, 2, 'kg')
+       + ' \u00B7 q = ' + sp.z + '\u00B7e';
+}
+
+function box(klasse, html){ return '<div class="' + klasse + '">' + html + '</div>'; }
+
+function statusTeil1(){
+  const E = feldE(), B1 = feldB1(), b = BAHNEN.find(x => x.haupt);
+  if(E === 0 && B1 === 0)
+    return box('note', 'Beide Felder sind ausgeschaltet. Das Ion fliegt kr\u00E4ftefrei '
+      + 'geradeaus \u2013 der Filter l\u00E4sst dann jede Geschwindigkeit durch.');
+  if(B1 === 0)
+    return box('warn', 'Ohne Magnetfeld wirkt nur die elektrische Kraft. Das Ion wird '
+      + 'nach unten abgelenkt, ganz gleich wie schnell es ist.');
+  if(E === 0)
+    return box('warn', 'Ohne elektrisches Feld wirkt nur die Lorentzkraft. Das Ion l\u00E4uft '
+      + 'auf einen Kreisbogen.');
+  if(!b) return '';
+  if(b.bahn.status === 'platte')
+    return box('warn', 'Das Ion l\u00E4uft auf die ' + (b.bahn.yBlende > 0 ? 'obere' : 'untere')
+      + ' Platte. Eine der beiden Kr\u00E4fte \u00FCberwiegt deutlich.');
+  if(b.bahn.status === 'blende')
+    return box('warn', 'Die Austrittsblende h\u00E4lt das Ion auf: es kommt '
+      + fmt(Math.abs(b.bahn.yBlende)*1000, 2) + ' mm '
+      + (b.bahn.yBlende > 0 ? '\u00FCber' : 'unter') + ' der \u00D6ffnung an.');
+  if(b.bahn.status === 'durch')
+    return box('gut', 'Das Ion verl\u00E4sst den Filter durch die Blende. Die beiden '
+      + 'Kr\u00E4fte heben sich fast genau auf.');
+  return '';
+}
+
+function statusTeil2(){
+  const vs = vFilter();
+  if(!isFinite(vs))
+    return box('warn', 'Ohne Filterfeld B\u2081 w\u00E4hlt der Filter keine Geschwindigkeit '
+      + 'aus. Stelle I\u2081 ein.');
+  if(vs === 0)
+    return box('warn', 'Bei U = 0 ist E = 0 und damit v = 0. Stelle eine Plattenspannung ein.');
+  let h = '';
+  if(feldB2() === 0)
+    h += box('note', 'Ohne Feld in der Trennkammer fliegen die Ionen geradeaus weiter. '
+      + 'Erst B\u2082 kr\u00FCmmt die Bahn zum Halbkreis.');
+  const raus = BAHNEN.filter(b => b.bahn.status === 'raus' && feldB2() > 0);
+  if(raus.length)
+    h += box('warn', raus.map(b => b.sp.name).join(' und ') + ': der Radius ist zu gro\u00DF, '
+      + 'die Bahn verl\u00E4sst die Kammer. B\u2082 erh\u00F6hen oder v verkleinern.');
+  if(!h && BAHNEN.every(b => isFinite(b.bahn.treffer)))
+    h = box('gut', 'Alle Ionen treffen die Nachweisplatte. Der Auftreffpunkt ist s = 2r.');
+  return h;
+}
+
+function trefferHtml(){
+  let h = '';
+  for(const b of BAHNEN){
+    const s = b.bahn.treffer;
+    h += '<span class="k">Auftreffpunkt ' + b.sp.name + '</span>'
+       + '<span class="v" style="color:' + b.sp.farbe + '">'
+       + (isFinite(s) ? fmt(Math.round(s*1000)/10, 1) + ' cm' : '\u2013') + '</span>';
+  }
+  return h;
+}
+
+const LEG1 =
+  'Im Geschwindigkeitsfilter wirken auf ein Ion <b>zwei Kr\u00E4fte</b>: die elektrische '
++ 'Kraft des Kondensators, F<sub>el</sub> = q&middot;E, und die Lorentzkraft des Magnetfeldes, '
++ 'F<sub>L</sub> = q&middot;v&middot;B<sub>1</sub>. Sie zeigen in entgegengesetzte Richtungen.<br><br>'
++ 'Gerade l\u00E4uft das Ion nur, wenn sich beide aufheben. Setze die Betr\u00E4ge gleich und '
++ 'k\u00FCrze \u2013 die Ladung f\u00E4llt heraus, die Masse kommt gar nicht erst vor. '
++ '<b>Deshalb filtert die Anordnung nach der Geschwindigkeit und nach nichts sonst.</b><br><br>'
++ 'Pr\u00FCfe das: Stelle U und I<sub>1</sub> fest ein und suche die Geschwindigkeit, bei der '
++ 'das Ion durch die Blende kommt. Vergleiche sie mit E/B<sub>1</sub>. Wechsle dann die '
++ 'Teilchensorte, ohne sonst etwas zu \u00E4ndern.'
++ '<div class="note">Dieselbe Rechnung gilt f\u00FCr ein Elektron. Nur w\u00E4re es rund '
++ '40 000-mal leichter als ein Neon-Ion und in diesen Feldern viel zu leicht ablenkbar \u2013 '
++ 'deshalb arbeitet die Anlage mit Ionen.</div>';
+
+const LEG2 =
+  'Hinter der Blende kommen nur noch Ionen <b>einer</b> Geschwindigkeit an, v = E/B<sub>1</sub>, '
++ 'unabh\u00E4ngig von ihrer Masse. Genau das braucht der zweite Teil.<br><br>'
++ 'In der Trennkammer wirkt nur noch das Magnetfeld B<sub>2</sub>. Die Lorentzkraft steht immer '
++ 'senkrecht auf der Bewegung, wirkt also als Zentripetalkraft: '
++ 'q&middot;v&middot;B<sub>2</sub> = m&middot;v&sup2;/r, also <b>r = m&middot;v/(q&middot;B<sub>2</sub>)</b>. '
++ 'Nach einem Halbkreis trifft das Ion die Nachweisplatte bei s = 2r.<br><br>'
++ 'Weil v, q und B<sub>2</sub> f\u00FCr alle gleich sind, h\u00E4ngt s nur noch von der '
++ '<b>Masse</b> ab. Aus dem abgelesenen s folgt sie r\u00FCckw\u00E4rts: '
++ 'm = q&middot;B<sub>2</sub>&middot;s/(2v).'
++ '<div class="note">Der Aufbau ist der des Massenspektrographen von Bainbridge: '
++ 'Geschwindigkeitsfilter, dann 180\u00B0 im homogenen Feld auf eine Platte in der '
++ 'Eintrittsebene.</div>';
+
+function syncAll(){
+  $('vU').textContent  = fmt(S.U, 0) + ' V';
+  $('vI1').textContent = fmt(S.I1, 2) + ' A';
+  $('vI2').textContent = fmt(S.I2, 2) + ' A';
+  $('vV').textContent  = fmtExp(S.v, 2, 'm/s');
+  $('vT').textContent  = fmt(S.tempo, 1) + '\u00D7';
+  $('sorteHint').innerHTML = sorteText();
+  $('sorte').value = S.sorte;
+  $('legende').innerHTML = S.teil === 1 ? LEG1 : LEG2;
+
+  bahnenNeu();
+
+  const E = feldE(), B1 = feldB1(), a = auswahl(S.sorte), sp = sorte(a.ids[0]);
+  if(S.teil === 1){
+    $('o1E').textContent   = fmt(E, 0) + ' V/m';
+    $('o1B').textContent   = fmt(B1*1000, 1) + ' mT';
+    $('o1Fel').textContent = fmtKraft(sp.q*E);
+    $('o1FL').textContent  = fmtKraft(sp.q*S.v*B1);
+    $('o1EB').textContent  = fmtExp(E/B1, 2, 'm/s');
+    const b = BAHNEN.find(x => x.haupt);
+    $('o1Abl').textContent = b && isFinite(b.bahn.yBlende)
+      ? (b.bahn.yBlende >= 0 ? '+' : '\u2212') + fmt(Math.abs(b.bahn.yBlende)*1000, 2) + ' mm'
+      : '\u2013';
+    $('box1').innerHTML = statusTeil1();
+  }else{
+    $('o2E').textContent  = fmt(E, 0) + ' V/m';
+    $('o2B1').textContent = fmt(B1*1000, 1) + ' mT';
+    $('o2V').textContent  = fmtExp(vFilter(), 2, 'm/s');
+    $('o2B2').textContent = fmt(feldB2()*1000, 1) + ' mT';
+    $('trefferListe').innerHTML = trefferHtml();
+    $('box2').innerHTML = statusTeil2();
+  }
+  phase = 0;
+  draw();
+}
+
+function setTeil(n){
+  S.teil = n;
+  $('tab1').classList.toggle('an', n === 1);
+  $('tab2').classList.toggle('an', n === 2);
+  $('grpMess1').classList.toggle('aus', n !== 1);
+  $('grpMess2').classList.toggle('aus', n !== 2);
+  $('grpV').classList.toggle('aus', n !== 1);
+  $('grpI2').classList.toggle('aus', n !== 2);
+  $('lblBuendel').style.display = n === 1 ? '' : 'none';
+  $('lblRadius').style.display  = n === 2 ? '' : 'none';
+  resize();
+  syncAll();
+}
+
+function initControls(){
+  initSorten();
+  $('tab1').onclick = () => setTeil(1);
+  $('tab2').onclick = () => setTeil(2);
+  $('sorte').onchange = e => { S.sorte = e.target.value; syncAll(); };
+  const reg = (id, feld, f) => {
+    const el = $(id);
+    el.value = S[feld];
+    el.oninput = e => { S[feld] = (f || parseFloat)(e.target.value); syncAll(); };
+  };
+  reg('sU', 'U');  reg('sI1', 'I1');  reg('sV', 'v');
+  reg('sI2', 'I2'); reg('sT', 'tempo');
+  for(const [id, feld] of [['cKraft','kraft'], ['cSpur','spur'],
+                           ['cBuendel','buendel'], ['cRadius','radius']]){
+    const el = $(id);
+    el.checked = S[feld];
+    el.onchange = e => { S[feld] = e.target.checked; syncAll(); };
+  }
+}
+
+/* ================================ Lauf ============================== */
+let tLast = 0;
+function frame(ts){
+  if(tLast){
+    phase += Math.min(0.05, (ts - tLast)/1000);
+    if(phase > zykluslaenge()) phase = 0;
+    draw();
+  }
+  tLast = ts;
+  requestAnimationFrame(frame);
+}
+
+initControls();
+resize();
+syncAll();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

@@ -512,7 +512,7 @@
   <!-- ========================================== Elektronen im Feld -->
   <section id="elektronen">
     <h2>Elektronen im Feld</h2>
-    <p class="shead">Was das Feld mit bewegten Ladungen macht.</p>
+    <p class="shead">Was das Feld mit bewegten Ladungen macht – mit Elektronen und mit Ionen.</p>
     <div class="grid">
 
       <a class="card" href="elektronenstrahlerzeugung.html">
@@ -689,6 +689,82 @@
              eingeschossen wird aus dem Kreis eine Schraubenlinie. Mit Messreihe und
              Bestimmung der spezifischen Ladung e/m.</p>
           <div class="tags"><span class="tag">Lorentzkraft</span><span class="tag">Kreisbahn</span><span class="tag">e/m</span></div>
+          <div class="go"><span>Öffnen</span><span>→</span></div>
+        </div>
+      </a>
+
+      <a class="card" href="massenspektrometer.html">
+        <svg viewBox="0 0 320 180" role="img" aria-label="Geschwindigkeitsfilter aus Kondensatorplatten und Magnetfeld, dahinter eine Kammer, in der zwei Ionenbahnen auf verschieden großen Halbkreisen zur Nachweisplatte laufen">
+          <title>Massenspektrometer</title>
+          <rect x="6" y="8" width="308" height="166" rx="14"
+                fill="#7896d2" fill-opacity=".04" stroke="#8caad7" stroke-opacity=".22"/>
+
+          <!-- Trennkammer mit dem zweiten Magnetfeld -->
+          <rect x="122" y="14" width="116" height="152" rx="3"
+                fill="#4da3ff" fill-opacity=".05" stroke="#4da3ff" stroke-opacity=".20"/>
+          <g stroke="#4da3ff" stroke-opacity=".40" stroke-width="1.2" stroke-linecap="round">
+            <path d="M136 28 l5 5 M141 28 l-5 5   M166 28 l5 5 M171 28 l-5 5
+                     M196 28 l5 5 M201 28 l-5 5   M226 28 l5 5 M231 28 l-5 5
+                     M136 62 l5 5 M141 62 l-5 5   M196 62 l5 5 M201 62 l-5 5
+                     M226 62 l5 5 M231 62 l-5 5
+                     M196 96 l5 5 M201 96 l-5 5   M226 96 l5 5 M231 96 l-5 5
+                     M196 130 l5 5 M201 130 l-5 5 M226 130 l5 5 M231 130 l-5 5
+                     M136 155 l5 5 M141 155 l-5 5 M166 155 l5 5 M171 155 l-5 5
+                     M196 155 l5 5 M201 155 l-5 5 M226 155 l5 5 M231 155 l-5 5"/>
+          </g>
+          <text x="232" y="24" font-family="system-ui" font-size="10" text-anchor="end"
+                fill="#4da3ff" fill-opacity=".75">B₂</text>
+
+          <!-- Nachweisplatte -->
+          <path d="M125 162 V20" stroke="#aab6cc" stroke-width="2.4"/>
+          <g stroke="#7d8aa5" stroke-width="1">
+            <path d="M125 32 h-5 M125 44 h-5 M125 56 h-5 M125 68 h-5 M125 80 h-5
+                     M125 92 h-5 M125 104 h-5 M125 116 h-5 M125 128 h-5 M125 140 h-5"/>
+          </g>
+
+          <!-- zwei Isotope: gleiche Geschwindigkeit, verschiedene Masse -->
+          <path d="M125 146 A48 48 0 0 0 125 50" fill="none" stroke="#7dffc4" stroke-width="2.2"/>
+          <path d="M125 146 A55 55 0 0 0 125 36" fill="none" stroke="#ffd166" stroke-width="2.2"/>
+          <rect x="125" y="47.5" width="11" height="5" fill="#7dffc4"/>
+          <rect x="125" y="33.5" width="11" height="5" fill="#ffd166"/>
+          <text x="244" y="40" font-family="system-ui" font-size="10" fill="#ffd166">²²Ne⁺</text>
+          <text x="244" y="54" font-family="system-ui" font-size="10" fill="#7dffc4">²⁰Ne⁺</text>
+
+          <!-- Geschwindigkeitsfilter: Platten, E-Feld, B-Feld -->
+          <rect x="10" y="124" width="108" height="4" fill="#c0ccdf"/>
+          <rect x="10" y="164" width="108" height="4" fill="#c0ccdf"/>
+          <text x="6" y="130" font-family="system-ui" font-size="12" text-anchor="end" fill="#ff9f7d">+</text>
+          <text x="6" y="171" font-family="system-ui" font-size="12" text-anchor="end" fill="#8ecbff">−</text>
+          <g stroke="#ffc857" stroke-opacity=".55" fill="#ffc857" fill-opacity=".55" stroke-width="1.3">
+            <path d="M26 130 v26 M86 130 v26 M110 130 v26"/>
+            <path d="M26 162 l-3.4 -6 h6.8 z" stroke="none"/>
+            <path d="M86 162 l-3.4 -6 h6.8 z" stroke="none"/>
+            <path d="M110 162 l-3.4 -6 h6.8 z" stroke="none"/>
+          </g>
+          <g stroke="#4da3ff" stroke-opacity=".45" stroke-width="1.2" stroke-linecap="round">
+            <path d="M39 132 l4 4 M43 132 l-4 4   M69 132 l4 4 M73 132 l-4 4
+                     M99 132 l4 4 M103 132 l-4 4
+                     M39 154 l4 4 M43 154 l-4 4   M69 154 l4 4 M73 154 l-4 4
+                     M99 154 l4 4 M103 154 l-4 4"/>
+          </g>
+
+          <!-- der gefilterte Strahl und die beiden Kraefte, die sich aufheben -->
+          <path d="M10 146 H125" stroke="#7dffc4" stroke-opacity=".8" stroke-width="2"/>
+          <circle cx="56" cy="146" r="3.8" fill="#eafff5"/>
+          <g stroke-width="2.2" fill="none">
+            <path d="M56 142 V135" stroke="#4da3ff"/>
+            <path d="M56 150 V157" stroke="#ffc857"/>
+          </g>
+          <path d="M56 130 l-3.6 6 h7.2 z" fill="#4da3ff"/>
+          <path d="M56 162 l-3.6 -6 h7.2 z" fill="#ffc857"/>
+        </svg>
+        <div class="body">
+          <h3>Massenspektrometer</h3>
+          <p>In zwei Stufen: Erst hält der Geschwindigkeitsfilter aus gekreuztem
+             E- und B-Feld nur Ionen mit v = E/B durch – die Kräfte sind eingezeichnet.
+             Dann trennt ein zweites Magnetfeld sie auf Halbkreisen nach ihrer Masse,
+             abzulesen auf der Nachweisplatte.</p>
+          <div class="tags"><span class="tag">Wien-Filter</span><span class="tag">Lorentzkraft</span><span class="tag">Isotope</span><span class="tag">Arbeitsblatt</span></div>
           <div class="go"><span>Öffnen</span><span>→</span></div>
         </div>
       </a>
@@ -1073,6 +1149,17 @@
                 Messreihen; die grafische Auswertung finden die Schülerinnen und Schüler
                 selbst – welche Größen man auftragen muss, damit e/m die Steigung ist.
                 Zuletzt Umlaufdauer und Schraubenlinie. 2 Seiten.</span>
+        </span>
+      </a>
+      <a class="sheet" href="arbeitsblatt-massenspektrometer.docx">
+        <span class="ic" aria-hidden="true"></span>
+        <span>
+          <strong>Das Massenspektrometer</strong>
+          <span>Eine Seite je Versuchsteil. Zuerst der Geschwindigkeitsfilter: v = E/B
+                herleiten, an fünf Einstellungen nachmessen und prüfen, dass die
+                Teilchensorte nichts ändert. Dann die Massentrennung mit r = m·v/(q·B),
+                die Massen der Neon-Isotope aus dem Auftreffpunkt und die Frage, warum
+                ²⁰Ne²⁺ auf der halben Strecke landet. 2 Seiten.</span>
         </span>
       </a>
     </div>
