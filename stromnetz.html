@@ -249,6 +249,16 @@ table.kennwerte td:first-child { color: #a9bbcc; width: 52%; }
   #linksStack button { font-size: 13.5px; padding: 6px 10px; }
   #legende { font-size: 11.5px; line-height: 1.7; }
 }
+#lizenz {
+  position: fixed; right: 12px; bottom: 10px; z-index: 15; max-width: 290px;
+  background: var(--ui-bg); border: 1px solid var(--ui-rand); border-radius: var(--radius);
+  padding: 8px 11px; font-size: 10.5px; line-height: 1.55; color: #9aabbd;
+  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+}
+#lizenz a { color: #c3d4e4; }
+@media (max-width: 900px) {
+  #lizenz { max-width: 190px; font-size: 9.5px; padding: 6px 8px; }
+}
 </style>
 </head>
 <body>
@@ -257,6 +267,10 @@ table.kennwerte td:first-child { color: #a9bbcc; width: 52%; }
 <div id="ladeSchirm">
   <div class="blitz">⚡</div>
   <p>Die Stromnetz-Karte wird aufgebaut …</p>
+</div>
+
+<div id="lizenz">
+  &copy; 2025&ndash;2026 Alex Arke, Schiller-Gymnasium Hameln &middot; Diese Simulation darf f&uuml;r nicht-kommerzielle Zwecke frei genutzt, ver&auml;ndert und weitergegeben werden (<a href="https://creativecommons.org/licenses/by-nc/4.0/deed.de" target="_blank" rel="noopener">CC BY-NC 4.0</a>) &middot; <a href="https://github.com/Schiller-Gym/physik" target="_blank" rel="noopener">Quelltext</a>
 </div>
 
 <header id="topleiste">

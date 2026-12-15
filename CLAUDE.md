@@ -59,6 +59,32 @@ Each application is self-contained in a single HTML file with:
 - Embedded JavaScript in `<script>` tags
 - Canvas-based rendering for games and simulations
 
+## Licence footer
+
+Every page carries the same one-line notice: author, year span, and the grant of
+non-commercial use under CC BY-NC 4.0, with a link to the licence deed and to the
+repository. The wording is identical everywhere (index.html says "Alle Simulationen und
+Arbeitsblaetter dieser Sammlung" instead of "Diese Simulation"), so a new page should copy
+it verbatim rather than reword it. Only the NAME varies, and three pages are not the
+author's own work: sonnensystem.html and stromnetz.html name Alex Arke, the two pages of
+Feldlinien_Petrischale name Henrik Schaedlich, both of the same school. index.html names
+no person at all - it says "Verschiedene Kolleg*innen, Schiller-Gymnasium Hameln", because
+the line there covers the whole collection; so a new page by anyone leaves index.html alone. It is written with HTML entities, because the repo mixes
+files that use literal umlauts with files that use entities - and for the same reason any
+script that patches these files must keep each file's own line endings, since the repo
+mixes CRLF and LF.
+
+How it is anchored depends on the layout, and there are four cases: the thirteen
+sidebar-and-stage pages carry it as the last element INSIDE `#sidebar` (`.lizenz`, a hairline
+rule above it, `var(--line)` and `var(--muted)`), so it scrolls with the controls and never
+covers the scene; index.html, kondensatorenergie.html and beschleunigung.html put it in the
+document flow; burgen.html puts it under `#main-container`; and the two full-screen 3D pages
+need a fixed overlay - sonnensystem.html bottom left over the black sky, stromnetz.html
+bottom right, where it MUST keep the translucent dark chip (`var(--ui-bg)` plus the blur,
+exactly like `#legende`), because plain grey text is unreadable over the bright green map.
+Feldlinien_Petrischale is the only multi-file app: its rule lives in style.css, and that
+rule also shortens `.workspace` by the footer height, or the page would scroll by 36 px.
+
 ## Key Implementation Details
 
 - **index.html**: Pure HTML and CSS, no script. The preview images are inline SVG drawn by hand (viewBox 320x180), not screenshots - so they stay sharp, need no binary assets and keep the page self-contained. When a simulation changes noticeably, the matching SVG should be adjusted too.
