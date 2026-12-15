@@ -1,0 +1,954 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Hall-Effekt</title>
+<style>
+  :root{
+    --bg:#0b0f18; --panel:#131a27; --panel2:#1a2233; --line:#26314a;
+    --text:#e6ecf7; --muted:#8b98b3;
+    --akzent:#ffc857; --bfeld:#4da3ff; --minus:#8ecbff; --plus:#ff9f7d;
+    --gut:#7dffc4;
+  }
+  *{box-sizing:border-box;}
+  html,body{height:100%;margin:0;}
+  body{
+    background:var(--bg);color:var(--text);
+    font-family:"Segoe UI",system-ui,-apple-system,Roboto,sans-serif;
+    display:flex;overflow:hidden;
+  }
+
+  #sidebar{
+    width:356px;min-width:356px;height:100%;
+    background:var(--panel);border-right:1px solid var(--line);
+    overflow-y:auto;padding:16px 16px 40px;
+  }
+  #sidebar::-webkit-scrollbar{width:9px;}
+  #sidebar::-webkit-scrollbar-thumb{background:#2a3550;border-radius:5px;}
+
+  h1{font-size:17px;margin:0 0 2px;}
+  .sub{font-size:12px;color:var(--muted);margin-bottom:16px;}
+
+  .group{
+    background:var(--panel2);border:1px solid var(--line);
+    border-radius:10px;padding:12px;margin-bottom:12px;
+  }
+  .group > h2{
+    font-size:11px;text-transform:uppercase;letter-spacing:1.1px;
+    color:var(--muted);margin:0 0 10px;font-weight:600;
+  }
+
+  .row{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:4px;}
+  .row label{font-size:12.5px;color:#c3cde0;}
+  .val{font-size:12.5px;color:var(--akzent);font-variant-numeric:tabular-nums;}
+  .hint{font-size:11px;color:var(--muted);margin:-8px 0 12px;line-height:1.5;}
+  .hint:last-child{margin-bottom:0;}
+
+  input[type=range]{
+    -webkit-appearance:none;appearance:none;width:100%;height:4px;
+    background:#2c3752;border-radius:3px;outline:none;margin:5px 0 12px;
+  }
+  input[type=range]::-webkit-slider-thumb{
+    -webkit-appearance:none;width:15px;height:15px;border-radius:50%;
+    background:var(--akzent);cursor:pointer;border:2px solid #1a2233;
+  }
+  input[type=range]::-moz-range-thumb{
+    width:13px;height:13px;border-radius:50%;background:var(--akzent);
+    cursor:pointer;border:2px solid #1a2233;
+  }
+
+  select{
+    width:100%;background:#22304b;color:#d7e1f2;border:1px solid #33425f;
+    border-radius:7px;padding:6px 8px;font-size:12.5px;font-family:inherit;
+    cursor:pointer;
+  }
+
+  .check{display:flex;align-items:center;gap:8px;margin-bottom:8px;font-size:12.5px;color:#c3cde0;cursor:pointer;}
+  .check:last-child{margin-bottom:0;}
+  .check input{accent-color:var(--akzent);width:14px;height:14px;cursor:pointer;}
+
+  .state{display:grid;grid-template-columns:auto 1fr;gap:6px 10px;font-size:12.5px;align-items:baseline;}
+  .state .k{color:var(--muted);}
+  .state .v{color:var(--text);font-variant-numeric:tabular-nums;text-align:right;
+            white-space:nowrap;}
+  .state .gross{color:var(--gut);font-weight:600;font-size:13.5px;}
+
+  button{
+    background:#22304b;color:#d7e1f2;border:1px solid #33425f;
+    border-radius:7px;padding:6px 10px;font-size:12px;cursor:pointer;
+    font-family:inherit;
+  }
+  button:hover:not(:disabled){background:#2b3b5c;}
+  button:disabled{opacity:.45;cursor:default;}
+  .btnrow{display:flex;gap:6px;flex-wrap:wrap;}
+  button.haupt{background:#2f4a7a;border-color:#4d7fd0;color:#eaf1ff;flex:1;}
+  button.haupt:hover{background:#3a5a90;}
+
+  table{width:100%;border-collapse:collapse;font-size:11.5px;
+        font-variant-numeric:tabular-nums;}
+  th,td{padding:3px 4px;text-align:right;border-bottom:1px solid #26314a;}
+  th{color:var(--muted);font-weight:600;text-align:right;}
+  th:first-child,td:first-child{text-align:left;}
+  .leer{color:var(--muted);font-size:11.5px;}
+
+  .legend{font-size:11.5px;color:var(--muted);line-height:1.7;}
+  .legend b{color:#c3cde0;font-weight:600;}
+  .note{
+    background:#22283a;border-left:3px solid #4d7fd0;
+    padding:7px 9px;border-radius:0 6px 6px 0;margin-top:9px;
+    font-size:11.5px;line-height:1.6;color:#a9b6cf;
+  }
+  .gutbox{
+    background:#1e3328;border-left:3px solid #4ddf9a;
+    padding:7px 9px;border-radius:0 6px 6px 0;margin-top:9px;
+    font-size:11.5px;line-height:1.6;color:#b7f0d2;
+  }
+  .warn{
+    background:#3a2a20;border-left:3px solid #ff8a5c;
+    padding:7px 9px;border-radius:0 6px 6px 0;margin-top:9px;
+    font-size:11.5px;line-height:1.6;color:#ffd0ba;
+  }
+
+  #stage{flex:1;position:relative;height:100%;min-width:0;}
+  #cv{display:block;position:absolute;inset:0;}
+
+  @media (max-width:900px){
+    body{flex-direction:column;overflow:auto;}
+    #sidebar{width:100%;min-width:0;height:auto;max-height:48vh;border-right:none;border-bottom:1px solid var(--line);}
+    #stage{height:52vh;flex:none;}
+  }
+</style>
+</head>
+<body>
+
+<div id="sidebar">
+  <h1>Hall-Effekt</h1>
+  <div class="sub">Wie das Magnetfeld die Ladungstr&auml;ger zur Seite dr&auml;ngt</div>
+
+  <div class="group">
+    <h2>Ablesen</h2>
+    <div class="state">
+      <span class="k">Ladungstr&auml;ger</span><span class="v" id="oArt">&ndash;</span>
+      <span class="k">Dichte n</span><span class="v" id="oN">&ndash;</span>
+      <span class="k">Hall-Konstante R<sub>H</sub></span><span class="v" id="oRH">&ndash;</span>
+      <span class="k">Driftgeschwindigkeit v<sub>D</sub></span><span class="v" id="oVD">&ndash;</span>
+      <span class="k">Lorentzkraft F<sub>L</sub></span><span class="v" id="oFL">&ndash;</span>
+      <span class="k">Elektrische Kraft F<sub>el</sub></span><span class="v" id="oFel">&ndash;</span>
+      <span class="k gross">Hall-Spannung U<sub>H</sub></span><span class="v gross" id="oUH">&ndash;</span>
+      <span class="k">Endwert</span><span class="v" id="oUHE">&ndash;</span>
+    </div>
+    <div id="box"></div>
+  </div>
+
+  <div class="group">
+    <h2>Material des Pl&auml;ttchens</h2>
+    <select id="mat"></select>
+    <div class="hint" id="matHint" style="margin-top:8px;">&ndash;</div>
+  </div>
+
+  <div class="group">
+    <h2>Strom</h2>
+    <div class="row"><label>Stromst&auml;rke I</label><span class="val" id="vI"></span></div>
+    <input type="range" id="sI" min="0" max="20" step="0.5" value="10">
+    <div class="btnrow">
+      <button class="haupt" id="bNeu">Vorgang neu starten</button>
+      <button id="bAn">Strom aus</button>
+    </div>
+    <div class="hint" style="margin-top:9px;">Der Strom flie&szlig;t technisch von links nach rechts.
+      Die Ladungstr&auml;ger laufen je nach Vorzeichen mit oder gegen diese Richtung.</div>
+  </div>
+
+  <div class="group">
+    <h2>Magnetfeld</h2>
+    <div class="row"><label>Flussdichte B</label><span class="val" id="vB"></span></div>
+    <input type="range" id="sB" min="0" max="500" step="10" value="400">
+    <label class="check"><input type="checkbox" id="cOut"> Feld aus der Zeichenebene heraus</label>
+    <div class="hint" style="margin-top:8px;">Das Feld steht senkrecht auf dem Pl&auml;ttchen und
+      durchsetzt es vollst&auml;ndig.</div>
+  </div>
+
+  <div class="group">
+    <h2>Pl&auml;ttchen</h2>
+    <div class="row"><label>Dicke d</label><span class="val" id="vD"></span></div>
+    <input type="range" id="sD" min="0.01" max="0.50" step="0.01" value="0.05">
+    <div class="hint">L&auml;nge l = 4,0 cm, Breite b = 2,0 cm &middot; die Dicke d ist in der
+      Zeichnung stark &uuml;berh&ouml;ht.</div>
+  </div>
+
+  <div class="group">
+    <h2>Darstellung</h2>
+    <label class="check"><input type="checkbox" id="cKraft" checked> Kr&auml;fte auf einen Ladungstr&auml;ger</label>
+    <label class="check"><input type="checkbox" id="cSpur" checked> Bahn dieses Tr&auml;gers</label>
+    <label class="check"><input type="checkbox" id="cEfeld" checked> Querfeld im Pl&auml;ttchen</label>
+    <label class="check"><input type="checkbox" id="cDia" checked> Diagramm U<sub>H</sub>(t)</label>
+    <div class="row" style="margin-top:10px;"><label>Zeitlupe</label><span class="val" id="vT"></span></div>
+    <input type="range" id="sT" min="0.3" max="3" step="0.1" value="1">
+    <div class="hint" id="lupeHint">&ndash;</div>
+  </div>
+
+  <div class="group">
+    <h2>Messwerte</h2>
+    <div class="btnrow" style="margin-bottom:9px;">
+      <button id="bMess">Zeile &uuml;bernehmen</button>
+      <button id="bKopie">Kopieren</button>
+      <button id="bLeer">Leeren</button>
+    </div>
+    <div id="tabWrap"><div class="leer">Noch keine Werte. &bdquo;Zeile &uuml;bernehmen&ldquo;
+      speichert die aktuelle Einstellung mit dem Endwert von U<sub>H</sub>.</div></div>
+  </div>
+
+  <div class="group">
+    <h2>Worum es geht</h2>
+    <div class="legend" id="legende"></div>
+  </div>
+</div>
+
+<div id="stage"><canvas id="cv"></canvas></div>
+
+<script>
+'use strict';
+
+/* ============================ Konstanten ============================ */
+const E_LAD = 1.602176634e-19;    // C,  Elementarladung
+const EPS0  = 8.8541878128e-12;   // As/(Vm)
+
+const L_PL = 0.040;   // m, Laenge des Plaettchens (Stromrichtung)
+const B_PL = 0.020;   // m, Breite des Plaettchens (Hall-Richtung)
+
+const TAU_SCHIRM = 1.2;   // s, so lange dauert der Aufbau auf dem Bildschirm
+const AUSLENK    = 0.28;  // Anteil der Breite, um den ein Traeger sichtbar abgelenkt wird
+const KRAFT_PX   = 52;    // px fuer die volle Lorentzkraft
+
+/* ============================ Materialien =========================== */
+/* traeger: -1 = Elektronen, +1 = Loecher (Defektelektronen)
+   n in 1/m^3, rho in Ohm*m, epsr relative Permittivitaet
+   Metalle: eine Ladung je Atom (freies Elektronengas bzw. Loecher-Bild) */
+const MAT = [
+  { id:'cu', name:'Kupfer', traeger:-1, n:8.47e28, rho:1.68e-8, epsr:1,
+    iMax:20, iStep:0.5, iStd:10,
+    dMin:0.01, dMax:0.50, dStep:0.01, dStd:0.05,
+    info:'Metall mit etwa einem freien Elektron je Atom. Die Hall-Konstante ist '+
+         'negativ – genau das, was man von Elektronenleitung erwartet.' },
+  { id:'al', name:'Aluminium', traeger:+1, n:6.03e28, rho:2.65e-8, epsr:1,
+    iMax:20, iStep:0.5, iStd:10,
+    dMin:0.01, dMax:0.50, dStep:0.01, dStd:0.05,
+    info:'Metall, fast gleiche Trägerdichte wie Kupfer – aber die gemessene '+
+         'Hall-Konstante ist POSITIV. Das Plus ist der eigentliche Befund.' },
+  { id:'gen', name:'Germanium, n-dotiert', traeger:-1, n:1.0e21, rho:0.0160, epsr:16,
+    iMax:0.050, iStep:0.001, iStd:0.030,
+    dMin:0.20, dMax:2.00, dStep:0.05, dStd:1.00,
+    info:'Halbleiter: rund 100 Millionen mal weniger Ladungsträger als im Metall. '+
+         'Die Donatoren geben Elektronen ab.' },
+  { id:'gep', name:'Germanium, p-dotiert', traeger:+1, n:1.0e21, rho:0.0329, epsr:16,
+    iMax:0.050, iStep:0.001, iStd:0.030,
+    dMin:0.20, dMax:2.00, dStep:0.05, dStd:1.00,
+    info:'Gleiche Dotierungsdichte, aber die Akzeptoren erzeugen Löcher. '+
+         'Nur das Vorzeichen von Uₕ unterscheidet die beiden Proben.' }
+];
+/* Gezeichnete Punktzahl: logarithmisch gestaucht, sonst waere der Halbleiter leer */
+for(const m of MAT){
+  m.punkte = Math.round(Math.min(300, Math.max(10,
+             300*Math.pow(m.n/8.47e28, 0.17))));
+  m.beweglich = 1/(m.rho*m.n*E_LAD);     // m^2/(Vs)
+}
+
+/* ============================== Zustand ============================= */
+const S = {
+  mat:'cu', I:10, B:0.400, d:0.00005, bOut:false, an:true,
+  kraft:true, spur:true, efeld:true, dia:true, tempo:1
+};
+
+let Ey    = 0;      // V/m, momentanes Querfeld im Plaettchen (mit Vorzeichen)
+let koerner = [];   // gezeichnete Ladungstraeger
+let spur    = [];   // Bahn des hervorgehobenen Traegers
+let hist    = [];   // {t, u} fuer das Diagramm
+let tUhr    = 0;    // s, Bildschirmzeit
+const messungen = [];
+
+const mat    = () => MAT.find(m => m.id === S.mat);
+const bz     = () => (S.bOut ? -1 : 1) * S.B;           // T, >0 = in die Ebene hinein
+const strom  = () => S.an ? S.I : 0;
+const vDrift = () => strom()/(mat().n * E_LAD * B_PL * S.d);
+const eyZiel = () => -mat().traeger * vDrift() * bz();  // V/m
+const uHall  = () => -Ey * B_PL;                        // V, oben minus unten
+const uHallE = () => -eyZiel() * B_PL;
+const rHall  = () => mat().traeger/(mat().n * E_LAD);   // m^3/C
+const tauEcht = () => EPS0 * mat().epsr * mat().rho;    // s
+const tauLupe = () => TAU_SCHIRM/S.tempo;
+
+/* ============================ Zahlformate =========================== */
+const zahl = (x, n) => x.toFixed(n).replace('.', ',');
+const HOCH = {'-':'⁻','0':'⁰','1':'¹','2':'²','3':'³',
+              '4':'⁴','5':'⁵','6':'⁶','7':'⁷','8':'⁸',
+              '9':'⁹'};
+const hoch = s => String(s).split('').map(c => HOCH[c] || c).join('');
+
+function wiss(x, n){
+  if(x === 0) return '0';
+  const e = Math.floor(Math.log10(Math.abs(x)));
+  const m = x/Math.pow(10, e);
+  return zahl(m, n === undefined ? 2 : n) + '·10' + hoch(e);
+}
+function fmtU(u){
+  const a = Math.abs(u);
+  if(a < 1e-9) return '0 µV';
+  if(a < 1e-6) return zahl(u*1e9, 1) + ' nV';
+  if(a < 1e-3) return zahl(u*1e6, 2) + ' µV';
+  if(a < 1)    return zahl(u*1e3, 2) + ' mV';
+  return zahl(u, 3) + ' V';
+}
+function fmtI(i){
+  return mat().iMax <= 0.1 ? zahl(i*1e3, 1) + ' mA' : zahl(i, 1) + ' A';
+}
+function fmtV(v){
+  const a = Math.abs(v);
+  if(a === 0)  return '0 mm/s';
+  if(a < 1e-7) return wiss(v, 2) + ' m/s';
+  if(a < 1e-4) return zahl(v*1e6, 1) + ' µm/s';
+  if(a < 1)    return zahl(v*1e3, 2) + ' mm/s';
+  return zahl(v, 2) + ' m/s';
+}
+function fmtRH(r){
+  return wiss(r, 2) + ' m³/C';
+}
+
+/* ============================== Rechnung ============================ */
+/* Netto-Querantrieb auf einen Traeger, in V/m.
+   push > 0 bedeutet Kraft nach oben, unabhaengig vom Vorzeichen der Traeger. */
+function push(){
+  return mat().traeger*Ey + vDrift()*bz();
+}
+/* Anteil des Antriebs, der noch uebrig ist: 1 beim Einschalten, 0 im Gleichgewicht */
+function rest(){
+  const voll = vDrift()*bz();
+  const ref  = Math.max(Math.abs(voll), Math.abs(mat().traeger*Ey));
+  return ref > 0 ? push()/ref : 0;
+}
+function kraftL(){ return E_LAD * vDrift() * Math.abs(bz()); }   // N
+function kraftE(){ return E_LAD * Math.abs(Ey); }                // N
+function aufbau(){
+  const z = Math.abs(eyZiel());
+  return z > 0 ? Math.min(1, Math.abs(Ey)/z) : 0;
+}
+/* Gezeichnete Drehzahl: echte Driftgeschwindigkeiten liegen 4 Zehnerpotenzen
+   auseinander, deshalb stark gestaucht. Einheit: Plattenlaengen je Sekunde. */
+function schirmTempo(){
+  const v = vDrift();
+  if(v <= 0) return 0;
+  return Math.min(2.2, Math.max(0.06, 0.40*Math.pow(v/7.4e-4, 0.25)));
+}
+
+/* ========================== Ladungstraeger ========================== */
+const RAND = 0.0020;           // m, Abstand, den ein Korn vom Rand haelt
+                               // (zugleich die Dicke des Randladungsstreifens)
+function kornNeu(zufaelligX){
+  const s = mat().traeger;
+  return {
+    x: zufaelligX ? (Math.random() - 0.5)*L_PL : -s*(L_PL/2 - 0.0005),
+    y: (Math.random() - 0.5)*(B_PL - 2*RAND)
+  };
+}
+function koernerNeu(){
+  koerner = [];
+  const n = mat().punkte;
+  for(let i = 0; i < n; i++) koerner.push(kornNeu(true));
+  koerner[0] = kornNeu(false);
+  koerner[0].y = 0;
+  spur = [];
+}
+function koernerSchritt(dt){
+  const s  = mat().traeger;
+  const vx = s * schirmTempo() * L_PL * S.tempo;      // m/s im Bild
+  const vy = (AUSLENK*B_PL/tauLupe()) * rest();       // m/s im Bild
+  const yMax = B_PL/2 - RAND, yMin = -yMax;
+  for(let i = 0; i < koerner.length; i++){
+    const k = koerner[i];
+    k.x += vx*dt;
+    k.y = Math.max(yMin, Math.min(yMax, k.y + vy*dt));
+    if(k.x > L_PL/2 || k.x < -L_PL/2){
+      const neu = kornNeu(false);
+      if(i === 0){ neu.y = 0; spur = []; }
+      koerner[i] = neu;
+    }
+  }
+  if(koerner.length){
+    spur.push({x:koerner[0].x, y:koerner[0].y});
+    if(spur.length > 400) spur.shift();
+  }
+}
+
+function neustart(){
+  Ey = 0; tUhr = 0; hist = [];
+  koernerNeu();
+}
+
+/* ============================ Leinwand ============================== */
+const cv  = document.getElementById('cv');
+const ctx = cv.getContext('2d');
+let W = 0, H = 0, DPR = 1, PPM = 1, OX = 0, OY = 0;
+const MARG = 24;
+const SICHT = {x0:-0.040, x1:0.064, y0:-0.034, y1:0.034};
+const X_VOLT = 0.052;   // m, Mitte des Voltmeters
+const Y_DRAHT = 0.0205; // m, Hoehe der Messleitungen
+
+function resize(){
+  const r = cv.parentElement.getBoundingClientRect();
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  W = Math.max(320, Math.floor(r.width));
+  H = Math.max(280, Math.floor(r.height));
+  cv.width  = Math.floor(W*DPR);
+  cv.height = Math.floor(H*DPR);
+  cv.style.width  = W + 'px';
+  cv.style.height = H + 'px';
+  cv.dataset.h = String(H);
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  PPM = Math.min((W - 2*MARG)/(SICHT.x1 - SICHT.x0),
+                 (H - 2*MARG)/(SICHT.y1 - SICHT.y0));
+  OX = W/2 - (SICHT.x0 + SICHT.x1)/2*PPM;
+  OY = H/2 + (SICHT.y0 + SICHT.y1)/2*PPM;
+  zeichne();
+}
+window.addEventListener('resize', resize);
+
+const sx = x => OX + x*PPM;
+const sy = y => OY - y*PPM;
+
+/* ---------------------------- Zeichenhilfen ------------------------- */
+function linie(x1, y1, x2, y2, farbe, breite, strich){
+  ctx.save();
+  ctx.strokeStyle = farbe; ctx.lineWidth = breite || 1;
+  if(strich) ctx.setLineDash(strich);
+  ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+  ctx.restore();
+}
+function pfeil(x1, y1, x2, y2, farbe, breite, kopf){
+  const dx = x2 - x1, dy = y2 - y1, L = Math.hypot(dx, dy);
+  if(L < 0.4) return;
+  const k = Math.min(kopf || 9, L*0.55), ux = dx/L, uy = dy/L;
+  ctx.save();
+  ctx.strokeStyle = farbe; ctx.fillStyle = farbe;
+  ctx.lineWidth = breite || 2; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2 - ux*k*0.85, y2 - uy*k*0.85); ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(x2, y2);
+  ctx.lineTo(x2 - ux*k - uy*k*0.42, y2 - uy*k + ux*k*0.42);
+  ctx.lineTo(x2 - ux*k + uy*k*0.42, y2 - uy*k - ux*k*0.42);
+  ctx.closePath(); ctx.fill();
+  ctx.restore();
+}
+function text(s, x, y, farbe, px, aus, fett){
+  ctx.save();
+  ctx.fillStyle = farbe;
+  ctx.font = (fett ? '600 ' : '') + (px || 12) + 'px "Segoe UI",system-ui,sans-serif';
+  ctx.textAlign = aus || 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(s, x, y);
+  ctx.restore();
+}
+/* Beschriftung mit tiefgestelltem Index, da Unicode kein kleines B kennt */
+function beschriftung(haupt, index, x, y, farbe, px, aus){
+  ctx.save();
+  ctx.fillStyle = farbe;
+  ctx.textBaseline = 'middle';
+  const f1 = '600 ' + px + 'px "Segoe UI",system-ui,sans-serif';
+  const f2 = '600 ' + Math.round(px*0.72) + 'px "Segoe UI",system-ui,sans-serif';
+  ctx.font = f1; const w1 = ctx.measureText(haupt).width;
+  ctx.font = f2; const w2 = index ? ctx.measureText(index).width : 0;
+  let x0 = x;
+  if(aus === 'center') x0 = x - (w1 + w2)/2;
+  else if(aus === 'right') x0 = x - (w1 + w2);
+  ctx.textAlign = 'left';
+  ctx.font = f1; ctx.fillText(haupt, x0, y);
+  if(index){ ctx.font = f2; ctx.fillText(index, x0 + w1, y + px*0.27); }
+  ctx.restore();
+}
+function kreuz(x, y, r, farbe, breite){
+  linie(x - r, y - r, x + r, y + r, farbe, breite || 1);
+  linie(x - r, y + r, x + r, y - r, farbe, breite || 1);
+}
+function punktFeld(x, y, r, farbe){
+  ctx.save();
+  ctx.strokeStyle = farbe; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.arc(x, y, r, 0, 2*Math.PI); ctx.stroke();
+  ctx.fillStyle = farbe;
+  ctx.beginPath(); ctx.arc(x, y, 1.5, 0, 2*Math.PI); ctx.fill();
+  ctx.restore();
+}
+
+/* ------------------------------ Szene ------------------------------- */
+function tiefe(){            /* gezeichnete Dicke, stark ueberhoeht */
+  return Math.min(0.0075, Math.max(0.0012, 0.0040*Math.pow(S.d/0.0005, 0.35)));
+}
+
+function zeichneFeld(){
+  const stark = S.B > 0;
+  const farbe = stark ? 'rgba(77,163,255,0.42)' : 'rgba(77,163,255,0.12)';
+  const schritt = 0.009;
+  for(let x = SICHT.x0 + 0.006; x < SICHT.x1; x += schritt){
+    for(let y = SICHT.y0 + 0.005; y < SICHT.y1 - 0.008; y += schritt){
+      if(x > X_VOLT - 0.020 && Math.abs(y) < 0.018) continue;   // Platz fuer das Voltmeter
+      if(S.bOut) punktFeld(sx(x), sy(y), 3.2, farbe);
+      else       kreuz(sx(x), sy(y), 3.2, farbe, 1.3);
+    }
+  }
+  const txt = S.bOut ? 'B aus der Ebene heraus' : 'B in die Ebene hinein';
+  text(txt + '   B = ' + zahl(S.B*1e3, 0) + ' mT',
+       sx(SICHT.x0 + 0.006), sy(SICHT.y1 - 0.004),
+       stark ? '#6fb4ff' : '#4a5a7a', 13, 'left', true);
+}
+
+function zeichneZuleitung(){
+  const yh = 0.0035, xA = SICHT.x0 + 0.003;
+  ctx.save();
+  ctx.fillStyle = '#3c4a66';
+  ctx.fillRect(sx(xA), sy(yh), (sx(-L_PL/2) - sx(xA)), (sy(-yh) - sy(yh)));
+  ctx.fillRect(sx(L_PL/2), sy(yh), (sx(L_PL/2 + 0.013) - sx(L_PL/2)), (sy(-yh) - sy(yh)));
+  ctx.restore();
+  const an = S.an && S.I > 0;
+  const f = an ? '#ffc857' : '#55617d';
+  pfeil(sx(xA + 0.0025), sy(0), sx(xA + 0.0135), sy(0), f, 2.6, 10);
+  pfeil(sx(L_PL/2 + 0.0015), sy(0), sx(L_PL/2 + 0.0115), sy(0), f, 2.6, 10);
+  text('I = ' + (an ? fmtI(S.I) : 'aus'), sx(xA + 0.008), sy(0.0088), f, 13, 'center', true);
+}
+
+function zeichnePlatte(){
+  const t = tiefe();
+  const x1 = sx(-L_PL/2), x2 = sx(L_PL/2);
+  const y1 = sy(B_PL/2),  y2 = sy(-B_PL/2);
+  const dx = t*PPM*0.80, dy = t*PPM*0.55;
+  /* Deckflaeche und rechte Seitenflaeche als schraege Parallelogramme */
+  ctx.save();
+  ctx.fillStyle = '#39465f';
+  ctx.beginPath();
+  ctx.moveTo(x1, y1); ctx.lineTo(x1 + dx, y1 - dy);
+  ctx.lineTo(x2 + dx, y1 - dy); ctx.lineTo(x2, y1);
+  ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#2f3a50';
+  ctx.beginPath();
+  ctx.moveTo(x2, y1); ctx.lineTo(x2 + dx, y1 - dy);
+  ctx.lineTo(x2 + dx, y2 - dy); ctx.lineTo(x2, y2);
+  ctx.closePath(); ctx.fill();
+  /* Vorderflaeche halbdurchsichtig, damit die Feldkreuze durchscheinen */
+  ctx.fillStyle = 'rgba(32,42,61,0.90)';
+  ctx.fillRect(x1, y1, x2 - x1, y2 - y1);
+  ctx.strokeStyle = '#5a6b8c'; ctx.lineWidth = 1.4;
+  ctx.strokeRect(x1, y1, x2 - x1, y2 - y1);
+  ctx.restore();
+  /* Masse */
+  const yu = sy(-B_PL/2);
+  linie(x1, yu + 16, x2, yu + 16, '#55617d', 1);
+  linie(x1, yu + 12, x1, yu + 20, '#55617d', 1);
+  linie(x2, yu + 12, x2, yu + 20, '#55617d', 1);
+  text('l = 4,0 cm', (x1 + x2)/2, yu + 26, '#8b98b3', 11.5, 'center');
+  text('d = ' + zahl(S.d*1e3, 2) + ' mm', x2 + dx + 8, y1 - dy - 6, '#8b98b3', 11.5, 'left');
+}
+
+function zeichneRandladung(){
+  const a = aufbau();
+  if(a < 0.015) return;
+  const s = mat().traeger;
+  /* Bei Feld in die Ebene werden die Traeger nach oben gedraengt */
+  const vzOben = bz() > 0 ? s : -s;
+  const hoehe = Math.max(9, Math.min(22, RAND*PPM));
+  const x1 = sx(-L_PL/2), breite = sx(L_PL/2) - x1;
+  const n = 11;
+  for(const oben of [true, false]){
+    const vz = oben ? vzOben : -vzOben;
+    const yk = oben ? sy(B_PL/2) : sy(-B_PL/2) - hoehe;
+    const rgb = vz > 0 ? '255,159,125' : '142,203,255';
+    ctx.save();
+    ctx.fillStyle = 'rgba(' + rgb + ',' + (0.07 + 0.26*a).toFixed(3) + ')';
+    ctx.fillRect(x1, yk, breite, hoehe);
+    ctx.restore();
+    linie(x1, oben ? yk + hoehe : yk, x1 + breite, oben ? yk + hoehe : yk,
+          'rgba(' + rgb + ',' + (0.15 + 0.45*a).toFixed(3) + ')', 1);
+    for(let i = 0; i < n; i++){
+      const x = x1 + (i + 0.5)*breite/n;
+      text(vz > 0 ? '+' : '\u2212', x, yk + hoehe/2,
+           'rgba(' + rgb + ',' + (0.30 + 0.70*a).toFixed(3) + ')', 14, 'center', true);
+    }
+  }
+}
+
+function zeichneQuerfeld(){
+  if(!S.efeld) return;
+  const a = aufbau();
+  if(a < 0.02) return;
+  /* E zeigt von der positiven zur negativen Kante */
+  const nachOben = Ey > 0;
+  const farbe = 'rgba(255,200,87,' + (0.20 + 0.65*a).toFixed(3) + ')';
+  for(let i = 0; i < 4; i++){
+    const x = sx(-L_PL/2 + (i + 0.5)*L_PL/4);
+    const l = (B_PL*0.42)*PPM;
+    const y0 = sy(0) + (nachOben ? l/2 : -l/2);
+    const y1 = sy(0) - (nachOben ? l/2 : -l/2);
+    pfeil(x, y0, x, y1, farbe, 1.8, 8);
+  }
+  beschriftung('E', '', sx(L_PL/2) - 8, sy(0) + 14, farbe, 13, 'right');
+}
+
+function zeichneKoerner(){
+  const m = mat();
+  const gross = m.punkte <= 40;
+  const r = gross ? 6.0 : 2.3;
+  const farbe = m.traeger > 0 ? '#ff9f7d' : '#8ecbff';
+  ctx.save();
+  for(let i = 1; i < koerner.length; i++){
+    const k = koerner[i];
+    ctx.fillStyle = farbe;
+    ctx.globalAlpha = gross ? 0.95 : 0.75;
+    ctx.beginPath(); ctx.arc(sx(k.x), sy(k.y), r, 0, 2*Math.PI); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+  ctx.restore();
+  if(gross){
+    for(let i = 1; i < koerner.length; i++){
+      const k = koerner[i];
+      text(m.traeger > 0 ? '+' : '−', sx(k.x), sy(k.y), '#121826', 11, 'center', true);
+    }
+  }
+}
+
+function zeichneSpurUndKraefte(){
+  if(!koerner.length) return;
+  const k = koerner[0];
+  const m = mat();
+  const px = sx(k.x), py = sy(k.y);
+  const farbe = m.traeger > 0 ? '#ff9f7d' : '#8ecbff';
+
+  if(S.spur && spur.length > 1){
+    ctx.save();
+    ctx.strokeStyle = 'rgba(125,255,196,0.75)'; ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.moveTo(sx(spur[0].x), sy(spur[0].y));
+    for(const p of spur) ctx.lineTo(sx(p.x), sy(p.y));
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  ctx.save();
+  ctx.fillStyle = farbe;
+  ctx.beginPath(); ctx.arc(px, py, 8, 0, 2*Math.PI); ctx.fill();
+  ctx.strokeStyle = '#eaf1ff'; ctx.lineWidth = 1.6;
+  ctx.beginPath(); ctx.arc(px, py, 8, 0, 2*Math.PI); ctx.stroke();
+  ctx.restore();
+  text(m.traeger > 0 ? '+' : '−', px, py, '#121826', 13, 'center', true);
+
+  if(!S.kraft) return;
+  const fL = kraftL(), fE = kraftE();
+  if(fL <= 0 && fE <= 0) return;
+  const skala = KRAFT_PX/Math.max(fL, fE, 1e-30);
+  /* Lorentzkraft: nach oben, wenn B in die Ebene zeigt - fuer beide Traegerarten */
+  const richtL = bz() > 0 ? -1 : 1;              // Bildschirm: -1 = nach oben
+  const richtE = (m.traeger*Ey) > 0 ? -1 : 1;
+  const xli = sx(-L_PL/2) + 6, xre = sx(L_PL/2) - 6;
+  const halt = (x, min, max) => Math.max(min, Math.min(max, x));
+  if(fL > 0){
+    pfeil(px, py, px, py + richtL*fL*skala, '#4da3ff', 2.6, 10);
+    beschriftung('F', 'L', halt(px + 11, xli, xre - 22),
+                 py + richtL*fL*skala*0.62, '#4da3ff', 13, 'left');
+  }
+  if(fE > 0){
+    pfeil(px, py, px, py + richtE*fE*skala, '#ffc857', 2.6, 10);
+    beschriftung('F', 'el', halt(px - 11, xli + 26, xre),
+                 py + richtE*fE*skala*0.62, '#ffc857', 13, 'right');
+  }
+}
+
+function zeichneVoltmeter(){
+  const xm = X_VOLT, yd = Y_DRAHT;
+  const r = Math.max(26, Math.min(60, 0.0105*PPM));
+  const u = uHall();
+  const draht = '#6b7a99';
+  linie(sx(0), sy(B_PL/2),  sx(0),  sy(yd),  draht, 1.6);
+  linie(sx(0), sy(yd),      sx(xm), sy(yd),  draht, 1.6);
+  linie(sx(xm), sy(yd),     sx(xm), sy(0) - r, draht, 1.6);
+  linie(sx(0), sy(-B_PL/2), sx(0),  sy(-yd), draht, 1.6);
+  linie(sx(0), sy(-yd),     sx(xm), sy(-yd), draht, 1.6);
+  linie(sx(xm), sy(-yd),    sx(xm), sy(0) + r, draht, 1.6);
+  ctx.save();
+  ctx.beginPath(); ctx.arc(sx(xm), sy(0), r, 0, 2*Math.PI);
+  ctx.fillStyle = '#131a27'; ctx.fill();
+  ctx.strokeStyle = '#6b7a99'; ctx.lineWidth = 1.8; ctx.stroke();
+  ctx.restore();
+  text('V', sx(xm), sy(0) - r*0.45, '#9aa7c4', 13, 'center', true);
+  const farbe = Math.abs(u) < 1e-12 ? '#8b98b3' : (u > 0 ? '#ff9f7d' : '#8ecbff');
+  text(fmtU(u), sx(xm), sy(0) + r*0.34, farbe, 13.5, 'center', true);
+  beschriftung('U', 'H', sx(xm), sy(0) + r + 15, '#9aa7c4', 13, 'center');
+  /* Polung an den Klemmen des Messgeraets */
+  if(Math.abs(u) > 1e-12){
+    const yo = (sy(0) - r + sy(yd))/2, yu = (sy(0) + r + sy(-yd))/2;
+    text(u > 0 ? '+' : '\u2212', sx(xm) - 12, yo,
+         u > 0 ? '#ff9f7d' : '#8ecbff', 16, 'center', true);
+    text(u > 0 ? '\u2212' : '+', sx(xm) - 12, yu,
+         u > 0 ? '#8ecbff' : '#ff9f7d', 16, 'center', true);
+  }
+}
+
+function zeichneDiagramm(){
+  if(!S.dia) return;
+  const bw = 236, bh = 104, x0 = 14, y0 = H - bh - 14;
+  ctx.save();
+  ctx.fillStyle = 'rgba(19,26,39,0.88)';
+  ctx.strokeStyle = '#26314a'; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.rect(x0, y0, bw, bh); ctx.fill(); ctx.stroke();
+  ctx.restore();
+  const px0 = x0 + 56, px1 = x0 + bw - 10;
+  const py0 = y0 + 20,  py1 = y0 + bh - 16;
+  const pym = (py0 + py1)/2;
+  linie(px0, pym, px1, pym, '#3a4765', 1);
+  linie(px0, py0, px0, py1, '#3a4765', 1);
+  beschriftung('U', 'H', x0 + 7, y0 + 9, '#8b98b3', 11, 'left');
+  text('t', px1 - 2, pym + 11, '#8b98b3', 11, 'right');
+  if(hist.length > 1){
+    const tMax = hist[hist.length - 1].t;
+    const tMin = Math.max(0, tMax - 8);
+    let uMax = 1e-12;
+    for(const p of hist) uMax = Math.max(uMax, Math.abs(p.u));
+    uMax = Math.max(uMax, Math.abs(uHallE()))*1.15;
+    const fx = t => px0 + (tMax > tMin ? (t - tMin)/(tMax - tMin) : 0)*(px1 - px0);
+    const fy = u => pym - (u/uMax)*(py1 - py0)/2;
+    /* Endwert als gestrichelte Linie */
+    const ue = uHallE();
+    if(Math.abs(ue) > 1e-12){
+      linie(px0, fy(ue), px1, fy(ue), 'rgba(125,255,196,0.45)', 1, [4,3]);
+    }
+    ctx.save();
+    ctx.strokeStyle = '#7dffc4'; ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    let erst = true;
+    for(const p of hist){
+      if(p.t < tMin) continue;
+      const X = fx(p.t), Y = fy(p.u);
+      if(erst){ ctx.moveTo(X, Y); erst = false; } else ctx.lineTo(X, Y);
+    }
+    ctx.stroke();
+    ctx.restore();
+    text(fmtU(uMax),  px0 - 4, py0 + 4, '#6b7a99', 9.5, 'right');
+    text(fmtU(-uMax), px0 - 4, py1 - 4, '#6b7a99', 9.5, 'right');
+  }
+}
+
+function zeichneKopf(){
+  const m = mat();
+  const a = aufbau();
+  let s1, farbe;
+  if(!S.an || S.I === 0){ s1 = 'Strom aus – keine Lorentzkraft, keine Hall-Spannung';
+                          farbe = '#8b98b3'; }
+  else if(S.B === 0){ s1 = 'Kein Magnetfeld – die Träger laufen geradeaus';
+                      farbe = '#8b98b3'; }
+  else if(a < 0.97){ s1 = 'Aufbau läuft: ' + Math.round(a*100) + ' % – die '+
+                          'Träger werden noch zur Seite gedrängt';
+                     farbe = '#ffc857'; }
+  else { s1 = 'Gleichgewicht: F' + 'ₗ' + ' = F' + 'ₑ' + ' – die Bahnen sind '+
+              'wieder gerade'; farbe = '#7dffc4'; }
+  text(s1, W/2, 20, farbe, 13.5, 'center', true);
+  const s2 = m.name + '  ·  ' + (m.traeger > 0 ? 'Löcher (positiv)' : 'Elektronen (negativ)') +
+             '  ·  n = ' + wiss(m.n, 2) + ' 1/m' + hoch(3);
+  text(s2, W/2, 38, '#8b98b3', 12, 'center');
+}
+
+function zeichne(){
+  ctx.clearRect(0, 0, W, H);
+  zeichneFeld();
+  zeichneZuleitung();
+  zeichnePlatte();
+  zeichneQuerfeld();
+  zeichneKoerner();
+  zeichneRandladung();
+  zeichneSpurUndKraefte();
+  zeichneVoltmeter();
+  zeichneDiagramm();
+  zeichneKopf();
+}
+
+/* ============================ Bedienfeld ============================ */
+const $ = id => document.getElementById(id);
+
+function initMaterial(){
+  const sel = $('mat');
+  sel.innerHTML = '';
+  for(const m of MAT){
+    const o = document.createElement('option');
+    o.value = m.id; o.textContent = m.name;
+    sel.appendChild(o);
+  }
+  sel.value = S.mat;
+}
+function matWechsel(id){
+  S.mat = id;
+  const m = mat();
+  if($('mat').value !== id) $('mat').value = id;
+  S.I = m.iStd;
+  S.d = m.dStd/1000;
+  const sI = $('sI');
+  sI.max = String(m.iMax); sI.step = String(m.iStep); sI.value = String(S.I);
+  const sD = $('sD');
+  sD.min = String(m.dMin); sD.max = String(m.dMax);
+  sD.step = String(m.dStep); sD.value = String(m.dStd);
+  neustart();
+  syncAll();
+}
+
+function syncAll(){
+  const m = mat();
+  $('vI').textContent = fmtI(S.I);
+  $('vB').textContent = zahl(S.B*1e3, 0) + ' mT';
+  $('vD').textContent = zahl(S.d*1e3, 2) + ' mm';
+  $('vT').textContent = zahl(S.tempo, 1) + '×';
+  $('bAn').textContent = S.an ? 'Strom aus' : 'Strom ein';
+  $('matHint').textContent = m.info;
+
+  $('oArt').textContent = m.traeger > 0 ? 'Löcher, positiv' : 'Elektronen, negativ';
+  $('oN').textContent   = wiss(m.n, 2) + ' 1/m' + hoch(3);
+  $('oRH').textContent  = (rHall() > 0 ? '+' : '') + fmtRH(rHall());
+  $('oVD').textContent  = fmtV(vDrift());
+  $('oFL').textContent  = kraftL() > 0 ? wiss(kraftL(), 2) + ' N' : '0 N';
+  $('oFel').textContent = kraftE() > 0 ? wiss(kraftE(), 2) + ' N' : '0 N';
+  $('oUH').textContent  = (uHall() > 0 ? '+' : '') + fmtU(uHall());
+  $('oUHE').textContent = (uHallE() > 0 ? '+' : '') + fmtU(uHallE());
+
+  $('lupeHint').innerHTML = 'Der Aufbau dauert in Wirklichkeit etwa &tau; = ' +
+    wiss(tauEcht(), 1) + ' s. Auf dem Bildschirm braucht er ' + zahl(tauLupe(), 1) +
+    ' s, also rund ' + wiss(tauLupe()/tauEcht(), 1) + '-fache Zeitlupe.';
+
+  const uE = uHallE();
+  let b = '';
+  if(!S.an || S.I === 0 || S.B === 0){
+    b = '<div class="note">Erst Strom <b>und</b> Magnetfeld zusammen erzeugen eine '+
+        'Hall-Spannung.</div>';
+  } else if(uE > 0){
+    b = '<div class="gutbox">Die obere Kante wird <b>positiv</b>. Das hei&szlig;t: die '+
+        'beweglichen Ladungen sind <b>positiv</b> (L&ouml;cher), die Hall-Konstante ist '+
+        'positiv.</div>';
+  } else {
+    b = '<div class="gutbox">Die obere Kante wird <b>negativ</b>. Das hei&szlig;t: die '+
+        'beweglichen Ladungen sind <b>negativ</b> (Elektronen), die Hall-Konstante ist '+
+        'negativ.</div>';
+  }
+  if(m.id === 'al'){
+    b += '<div class="warn">Aluminium leitet mit Elektronen – und zeigt trotzdem eine '+
+         'positive Hall-Konstante. Das l&auml;sst sich erst mit dem B&auml;ndermodell '+
+         'erkl&auml;ren: die Elektronen verhalten sich dort wie positive Ladungen.</div>';
+  }
+  $('box').innerHTML = b;
+
+  $('legende').innerHTML = legendeText();
+  zeichne();
+}
+
+function legendeText(){
+  const m = mat();
+  const traeger = m.traeger > 0 ? 'Löcher' : 'Elektronen';
+  return 'Im Magnetfeld wirkt auf jeden bewegten Ladungstr&auml;ger die Lorentzkraft '+
+    '<b>F<sub>L</sub> = q&middot;v&middot;B</b>. Sie dr&auml;ngt die Tr&auml;ger zu einer '+
+    'Kante. Dort sammeln sie sich, die Gegenkante bleibt entgegengesetzt geladen, und '+
+    'zwischen beiden entsteht ein Querfeld. Es w&auml;chst so lange, bis '+
+    '<b>q&middot;E = q&middot;v&middot;B</b> ist &ndash; dann laufen die Tr&auml;ger wieder '+
+    'geradeaus.<br><br>'+
+    'Mit E = U<sub>H</sub>/b und v = I/(n&middot;q&middot;b&middot;d) folgt '+
+    '<b>U<sub>H</sub> = I&middot;B/(n&middot;q&middot;d)</b>. Die Breite b k&uuml;rzt sich '+
+    'heraus, die Dicke d nicht.<br><br>'+
+    '<b>Der Clou:</b> Elektronen und L&ouml;cher laufen bei gleichem Strom in '+
+    '<i>entgegengesetzte</i> Richtungen. Weil auch ihre Ladung das Vorzeichen wechselt, '+
+    'zeigt die Lorentzkraft f&uuml;r beide zur <i>selben</i> Kante. Nur die Polung der '+
+    'Kante dreht sich um. Deshalb verr&auml;t das Vorzeichen von U<sub>H</sub>, welche '+
+    'Sorte Ladung den Strom tr&auml;gt – hier ' + traeger + '.<br><br>'+
+    'Die gezeichnete Ablenkung ist stark &uuml;berh&ouml;ht, die Punktzahl symbolisch: '+
+    'zwischen Metall und Halbleiter liegen rund acht Zehnerpotenzen.';
+}
+
+/* ----------------------------- Messwerte ---------------------------- */
+function messen(){
+  const m = mat();
+  messungen.push({
+    name: m.name, I: S.I, B: S.B, d: S.d, u: uHallE(),
+    iTxt: fmtI(S.I)
+  });
+  zeichneTabelle();
+}
+function zeichneTabelle(){
+  const w = $('tabWrap');
+  if(!messungen.length){
+    w.innerHTML = '<div class="leer">Noch keine Werte. &bdquo;Zeile &uuml;bernehmen&ldquo; '+
+                  'speichert die aktuelle Einstellung mit dem Endwert von U<sub>H</sub>.</div>';
+    return;
+  }
+  let h = '<table><tr><th>Material</th><th>I</th><th>B</th><th>d</th>'+
+          '<th>U<sub>H</sub></th></tr>';
+  for(const r of messungen){
+    h += '<tr><td>' + r.name.replace('Germanium, ', 'Ge ') + '</td>'+
+         '<td>' + r.iTxt + '</td>'+
+         '<td>' + zahl(r.B*1e3, 0) + ' mT</td>'+
+         '<td>' + zahl(r.d*1e3, 2) + '</td>'+
+         '<td>' + (r.u > 0 ? '+' : '') + fmtU(r.u) + '</td></tr>';
+  }
+  h += '</table>';
+  w.innerHTML = h;
+}
+function kopieren(){
+  if(!messungen.length) return;
+  let t = 'Material\tI\tB in mT\td in mm\tU_H in V\n';
+  for(const r of messungen){
+    t += r.name + '\t' + zahl(r.I, 4) + '\t' + zahl(r.B*1e3, 0) + '\t' +
+         zahl(r.d*1e3, 2) + '\t' + r.u.toExponential(4).replace('.', ',') + '\n';
+  }
+  navigator.clipboard && navigator.clipboard.writeText(t);
+}
+
+/* ----------------------------- Verdrahtung -------------------------- */
+function initControls(){
+  initMaterial();
+  $('mat').onchange = e => matWechsel(e.target.value);
+  const reg = (id, feld, f) => {
+    const el = $(id);
+    el.oninput = e => { S[feld] = (f || parseFloat)(e.target.value); syncAll(); };
+  };
+  reg('sI', 'I');
+  $('sB').oninput = e => { S.B = parseFloat(e.target.value)/1000; syncAll(); };
+  $('sD').oninput = e => { S.d = parseFloat(e.target.value)/1000; syncAll(); };
+  reg('sT', 'tempo');
+  for(const [id, feld] of [['cKraft','kraft'], ['cSpur','spur'],
+                           ['cEfeld','efeld'], ['cDia','dia']]){
+    const el = $(id);
+    el.checked = S[feld];
+    el.onchange = e => { S[feld] = e.target.checked; syncAll(); };
+  }
+  $('cOut').onchange = e => { S.bOut = e.target.checked; syncAll(); };
+  $('bNeu').onclick = e => { neustart(); e.target.blur(); syncAll(); };
+  $('bAn').onclick  = e => { S.an = !S.an; e.target.blur(); syncAll(); };
+  $('bMess').onclick = e => { messen(); e.target.blur(); };
+  $('bKopie').onclick = e => { kopieren(); e.target.blur(); };
+  $('bLeer').onclick = e => { messungen.length = 0; zeichneTabelle(); e.target.blur(); };
+}
+
+/* ================================ Lauf ============================== */
+function schritt(dt){
+  const tau = tauLupe();
+  Ey += (eyZiel() - Ey)*(1 - Math.exp(-dt/tau));
+  koernerSchritt(dt);
+  tUhr += dt;
+  hist.push({t:tUhr, u:uHall()});
+  if(hist.length > 1600) hist.shift();
+}
+
+let tLast = 0;
+function frame(ts){
+  if(tLast){
+    schritt(Math.min(0.05, (ts - tLast)/1000));
+    zeichne();
+    $('oUH').textContent  = (uHall() > 0 ? '+' : '') + fmtU(uHall());
+    $('oFel').textContent = kraftE() > 0 ? wiss(kraftE(), 2) + ' N' : '0 N';
+  }
+  tLast = ts;
+  requestAnimationFrame(frame);
+}
+
+initControls();
+matWechsel(S.mat);
+resize();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
